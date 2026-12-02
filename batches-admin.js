@@ -1,0 +1,236 @@
+// StudyMEDIC Course Calendar — edit an existing batch
+// Opens from "Edit batch" on the batch page or "Edit" in the Course Batches list.
+// Who can edit (the database enforces the same rule):
+//   SuperAdmin / Team Lead → any batch, including its coordinator and team lead
+//   Coordinator            → batches they created or in their assigned courses (not coordinator / team lead)
+// The Batch ID (SM-B-…) never changes, so sessions, key dates and history stay attached.
+
+const BATCH_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const BATCH_STATUSES = ['Upcoming', 'In-Progress', 'Completed'];
+const beState = { id: null, orig: null, f: null, autoName: true, err: '', busy: false };
+
+function canEditBatch(b) {
+  if (!currentUser || !b) return false;
+  if (['SuperAdmin', 'TeamLead'].includes(currentUser.role)) return true;
+  return b.coordinator_id === currentUser.user_id || (currentUser.assigned_courses || []).includes(b.course_name);
+}
+const canReassignBatchOwners = () => currentUser && ['SuperAdmin', 'TeamLead'].includes(currentUser.role);
+
+// Same format as Create New Batch: Course_Stream_Duration_[Tag_]MonthYear
+function buildBatchName(f) {
+  return [f.course, String(f.stream || '').replace(/\s+/g, '-'), f.duration, String(f.tag || '').trim().replace(/\s+/g, '-'), (f.month || '') + (f.year || '')]
+    .filter(Boolean).join('_');
+}
+// Recover the sub-batch tag from a name built by the app; null if the name was typed by hand.
+function parseBatchTag(b) {
+  const f = { course: b.course_name, stream: b.stream_name, duration: b.duration, month: b.intake_month, year: b.intake_year };
+  if (b.batch_name === buildBatchName({ ...f, tag: '' })) return '';
+  const prefix = [f.course, String(f.stream || '').replace(/\s+/g, '-'), f.duration].filter(Boolean).join('_') + '_';
+  const suffix = '_' + (f.month || '') + (f.year || '');
+  const n = b.batch_name || '';
+  if (n.startsWith(prefix) && n.endsWith(suffix) && n.length > prefix.length + suffix.length - 1) {
+    return n.slice(prefix.length, n.length - suffix.length);
+  }
+  return null;
+}
+
+function openEditBatch(batchId) {
+  const b = allBatchesCache.find(x => x.id === batchId) || (typeof activeBatch !== 'undefined' && activeBatch && activeBatch.id === batchId ? activeBatch : null);
+  if (!b) return alert('Batch not found. Please reload the page.');
+  if (!canEditBatch(b)) return alert('You can edit only your own batches or batches in your assigned courses.');
+  const tag = parseBatchTag(b);
+  beState.id = b.id;
+  beState.orig = { ...b };
+  beState.autoName = tag !== null;
+  beState.err = '';
+  beState.busy = false;
+  beState.f = {
+    course: b.course_name || '', stream: b.stream_name || '', duration: b.duration || '',
+    month: b.intake_month || '', year: b.intake_year || '', tag: tag || '', name: b.batch_name || '',
+    start: b.start_date || '', end: b.end_date || '', status: b.course_status || 'Upcoming',
+    coordinator: b.coordinator_id || '', teamLead: b.team_lead_id || ''
+  };
+  renderEditBatch();
+  document.getElementById('modal-batch-edit').classList.remove('hidden');
+}
+function closeEditBatch() { document.getElementById('modal-batch-edit').classList.add('hidden'); }
+
+// Option lists always include the batch's current value, even if it's no longer in the course list.
+const withCurrent = (list, cur) => (cur && !list.includes(cur) ? [cur, ...list] : list);
+function beOptions(list, cur, placeholder) {
+  return (placeholder ? `<option value="">${esc(placeholder)}</option>` : '') +
+    list.map(v => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
+}
+function beYears(cur) {
+  const y = new Date().getFullYear();
+  const list = [];
+  for (let i = y - 2; i <= y + 4; i++) list.push(String(i));
+  return withCurrent(list, cur);
+}
+
+function beSet(field, value) {
+  const f = beState.f;
+  f[field] = value;
+  beState.err = '';
+  if (field === 'course') {
+    const streams = COURSE_STREAMS_MAP[value] || [];
+    if (!streams.includes(f.stream)) f.stream = streams.length === 1 ? streams[0] : '';
+  }
+  if (beState.autoName && field !== 'name') f.name = buildBatchName(f);
+  if (field === 'name') beState.autoName = false;
+  renderEditBatch();
+}
+function beToggleAuto(on) {
+  beState.autoName = on;
+  if (on) beState.f.name = buildBatchName(beState.f);
+  renderEditBatch();
+}
+
+function renderEditBatch() {
+  const box = document.getElementById('batch-edit-body');
+  if (!box) return;
+  const f = beState.f, o = beState.orig;
+  const courses = withCurrent(Object.keys(COURSE_STREAMS_MAP), f.course);
+  const streams = withCurrent(COURSE_STREAMS_MAP[f.course] || [], f.stream);
+  const durations = withCurrent(DURATIONS, f.duration);
+  const owners = canReassignBatchOwners();
+  const active = (staffCache || []).filter(u => u.is_active !== false);
+  const coordList = withCurrent(active.filter(u => u.role === 'Coordinator').map(u => u.user_id), f.coordinator);
+  const tlList = withCurrent(active.filter(u => ['TeamLead', 'SuperAdmin'].includes(u.role)).map(u => u.user_id), f.teamLead);
+  const staffLabel = id => { const u = (staffCache || []).find(x => x.user_id === id); return u ? `${u.full_name} (${id})` : id; };
+  const sel = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white';
+  const lbl = 'block text-xs font-semibold text-slate-600 mb-1';
+  const ses = allSessionsCache.filter(s => s.batch_id === o.id);
+  const outside = ses.filter(s => s.confirmation_status !== 'Cancelled' &&
+    ((f.start && s.session_date < f.start) || (f.end && s.session_date > f.end)));
+  const streamChanged = f.course !== o.course_name || f.stream !== o.stream_name;
+
+  box.innerHTML = `
+    <div class="flex items-start justify-between border-b pb-3 gap-3">
+      <div>
+        <h2 class="text-lg font-bold text-slate-900">Edit batch <span class="font-mono text-sm text-blue-900">${esc(o.batch_code || '')}</span></h2>
+        <p class="text-xs text-slate-500">The Batch ID stays the same, so sessions, key dates and history stay with the batch.</p>
+      </div>
+      <button type="button" onclick="closeEditBatch()" class="text-slate-500 font-bold px-2">✕</button>
+    </div>
+    ${beState.err ? `<div class="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">${esc(beState.err)}</div>` : ''}
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <label class="${lbl}">Course *<select id="be-course" onchange="beSet('course', this.value)" class="${sel}">${beOptions(courses, f.course, 'Select course…')}</select></label>
+      <label class="${lbl}">Stream *<select id="be-stream" onchange="beSet('stream', this.value)" class="${sel}">${beOptions(streams, f.stream, streams.length ? 'Select stream…' : 'No streams for this course')}</select></label>
+      <label class="${lbl}">Duration<select id="be-duration" onchange="beSet('duration', this.value)" class="${sel}">${beOptions(durations, f.duration, '—')}</select></label>
+      <label class="${lbl}">Sub-batch tag (optional)<input id="be-tag" value="${esc(f.tag)}" onchange="beSet('tag', this.value)" placeholder="e.g. Batch-A" class="${sel}"></label>
+      <label class="${lbl}">Exam / intake month<select id="be-month" onchange="beSet('month', this.value)" class="${sel}">${beOptions(withCurrent(BATCH_MONTHS, f.month), f.month, '—')}</select></label>
+      <label class="${lbl}">Year<select id="be-year" onchange="beSet('year', this.value)" class="${sel}">${beOptions(beYears(f.year), f.year, '—')}</select></label>
+    </div>
+    <p class="text-[11px] text-slate-500 -mt-1">Missing a course, stream or duration? Add it from <b>Create New Batch</b> (“+ Add new…”), then come back here.</p>
+
+    <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
+      <label class="${lbl}">Batch name *<input id="be-name" value="${esc(f.name)}" onchange="beSet('name', this.value)" class="${sel} font-mono text-xs"></label>
+      <label class="flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" ${beState.autoName ? 'checked' : ''} onchange="beToggleAuto(this.checked)">
+        Build the name from the details above (Course_Stream_Duration_Tag_MonthYear)</label>
+      ${f.name !== o.batch_name ? `<p class="text-[11px] text-slate-500">Was: <span class="font-mono">${esc(o.batch_name)}</span></p>` : ''}
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <label class="${lbl}">Course start date<input id="be-start" type="date" value="${esc(f.start)}" onchange="beSet('start', this.value)" class="${sel}"></label>
+      <label class="${lbl}">Course end date<input id="be-end" type="date" value="${esc(f.end)}" onchange="beSet('end', this.value)" class="${sel}"></label>
+      <label class="${lbl}">Batch status<select id="be-status" onchange="beSet('status', this.value)" class="${sel}">${beOptions(withCurrent(BATCH_STATUSES, f.status), f.status)}</select></label>
+    </div>
+
+    ${owners ? `
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t pt-3">
+      <label class="${lbl}">Coordinator<select id="be-coord" onchange="beSet('coordinator', this.value)" class="${sel}">
+        <option value="">— none —</option>${coordList.map(id => `<option value="${esc(id)}" ${id === f.coordinator ? 'selected' : ''}>${esc(staffLabel(id))}</option>`).join('')}</select></label>
+      <label class="${lbl}">Team lead<select id="be-tl" onchange="beSet('teamLead', this.value)" class="${sel}">
+        <option value="">— none —</option>${tlList.map(id => `<option value="${esc(id)}" ${id === f.teamLead ? 'selected' : ''}>${esc(staffLabel(id))}</option>`).join('')}</select></label>
+    </div>` : `<p class="text-[11px] text-slate-500 border-t pt-3">Coordinator: <b>${esc(staffLabel(f.coordinator) || '-')}</b> · Team lead: <b>${esc(staffLabel(f.teamLead) || '-')}</b>. Only SuperAdmins and Team Leads can change these.</p>`}
+
+    ${streamChanged && ses.length ? `<div class="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+      This batch already has ${ses.length} session${ses.length > 1 ? 's' : ''}. They stay in the batch with their current mentors. Mentors offered for new sessions will be those eligible for <b>${esc(f.course)} / ${esc(f.stream || '?')}</b>. Its key dates will move to the new course/stream too.</div>` : ''}
+    ${outside.length ? `<div class="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+      ${outside.length} session${outside.length > 1 ? 's fall' : ' falls'} outside the new start/end dates (e.g. ${esc(fmtSlot(outside[0].session_date, outside[0].start_time, outside[0].end_time, outside[0].timezone))}). You can still save; check those sessions afterwards.</div>` : ''}
+
+    <div class="flex justify-end gap-2 pt-2 border-t">
+      <button type="button" onclick="closeEditBatch()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700">Cancel</button>
+      <button type="button" onclick="saveEditBatch()" ${beState.busy ? 'disabled' : ''} class="px-4 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-sm font-bold disabled:opacity-50">${beState.busy ? 'Saving…' : 'Save changes'}</button>
+    </div>`;
+}
+
+async function saveEditBatch() {
+  const f = beState.f, o = beState.orig;
+  beState.err = '';
+  const name = String(f.name || '').trim().replace(/\s+/g, ' ');
+  if (!f.course || !f.stream) beState.err = 'Please choose a course and a stream.';
+  else if (!name) beState.err = 'The batch name can\'t be empty.';
+  else if (f.start && f.end && f.end < f.start) beState.err = 'The end date is before the start date.';
+  if (beState.err) return renderEditBatch();
+
+  const patch = {};
+  const put = (col, val, old) => { if ((val || null) !== (old || null)) patch[col] = val || null; };
+  put('course_name', f.course, o.course_name);
+  put('stream_name', f.stream, o.stream_name);
+  put('duration', f.duration, o.duration);
+  put('intake_month', f.month, o.intake_month);
+  put('intake_year', f.year, o.intake_year);
+  put('batch_name', name, o.batch_name);
+  put('start_date', f.start, o.start_date);
+  put('end_date', f.end, o.end_date);
+  put('course_status', f.status, o.course_status);
+  if (canReassignBatchOwners()) {
+    put('coordinator_id', f.coordinator, o.coordinator_id);
+    put('team_lead_id', f.teamLead, o.team_lead_id);
+  }
+  if (!Object.keys(patch).length) { closeEditBatch(); return; }
+
+  const clash = allBatchesCache.find(b => b.id !== o.id && String(b.batch_name).toLowerCase() === name.toLowerCase());
+  if (patch.batch_name && clash && !confirm(`Another batch (${clash.batch_code}) already has the name "${name}". Save anyway?`)) return;
+  if (!canReassignBatchOwners() && patch.course_name && !(currentUser.assigned_courses || []).includes(f.course) && o.coordinator_id !== currentUser.user_id) {
+    beState.err = 'You can only move a batch into one of your assigned courses.';
+    return renderEditBatch();
+  }
+
+  beState.busy = true; renderEditBatch();
+  const { data, error } = await db.from('batches').update(patch).eq('id', o.id).select().single();
+  beState.busy = false;
+  if (error || !data) {
+    beState.err = 'Could not save: ' + (error ? error.message : 'you may not have permission to edit this batch.');
+    return renderEditBatch();
+  }
+  const i = allBatchesCache.findIndex(b => b.id === o.id);
+  if (i >= 0) allBatchesCache[i] = data;
+  closeEditBatch();
+
+  // Refresh everything that shows batches: key dates (course/stream follow the batch), batch page, dashboard tabs.
+  if (typeof loadExtraData === 'function') await loadExtraData();
+  const ws = document.getElementById('view-batch-workspace');
+  if (ws && !ws.classList.contains('hidden')) await openBatchWorkspace(o.id);
+  else await loadHomeDashboard();
+  const n = Object.keys(patch).length;
+  if (typeof showBatchSavedNote === 'function') showBatchSavedNote(`Batch ${data.batch_code} updated (${n} change${n > 1 ? 's' : ''}).`);
+}
+
+// A short "saved" note under the batch header (or an alert on the dashboard).
+function showBatchSavedNote(text) {
+  const ws = document.getElementById('view-batch-workspace');
+  const note = document.getElementById('ws-batch-saved');
+  if (ws && !ws.classList.contains('hidden') && note) {
+    note.textContent = '✓ ' + text;
+    note.classList.remove('hidden');
+    clearTimeout(showBatchSavedNote.t);
+    showBatchSavedNote.t = setTimeout(() => note.classList.add('hidden'), 6000);
+  } else {
+    let t = document.getElementById('sm-toast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'sm-toast';
+      t.setAttribute('role', 'status');
+      t.className = 'fixed left-1/2 -translate-x-1/2 bottom-20 md:bottom-6 z-[60] bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 rounded-lg shadow-lg';
+      document.body.appendChild(t);
+    }
+    t.textContent = '✓ ' + text;
+    t.classList.remove('hidden');
+    clearTimeout(showBatchSavedNote.t);
+    showBatchSavedNote.t = setTimeout(() => t.classList.add('hidden'), 5000);
+  }
+}

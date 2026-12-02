@@ -512,7 +512,8 @@ async function loadHomeDashboard() {
             <span class="font-semibold text-emerald-700">${conf}</span> / ${bSes.length}
             ${pend > 0 ? `<span class="ml-2 text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">${pend} pending</span>` : ''}
           </td>
-          <td class="py-3.5 px-4 text-right">
+          <td class="py-3.5 px-4 text-right whitespace-nowrap">
+            ${typeof canEditBatch === 'function' && canEditBatch(b) ? `<button onclick="openEditBatch('${esc(b.id)}')" class="px-3 py-1.5 mr-1 border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg">✎ Edit</button>` : ''}
             <button onclick="openBatchWorkspace('${esc(b.id)}')" class="px-3 py-1.5 bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold rounded-lg">
               Open Schedule &rarr;
             </button>
@@ -700,6 +701,7 @@ async function openBatchWorkspace(batchId) {
   document.getElementById('ws-course-name').textContent = activeBatch.course_name;
   document.getElementById('ws-stream-name').textContent = activeBatch.stream_name;
   document.getElementById('ws-batch-name').textContent = activeBatch.batch_name;
+  document.getElementById('ws-edit-batch').classList.toggle('hidden', !(typeof canEditBatch === 'function' && canEditBatch(activeBatch)));
   document.getElementById('ws-coord-id').textContent = activeBatch.coordinator_id || '-';
   document.getElementById('ws-tl-id').textContent = activeBatch.team_lead_id || 'Not mapped';
   document.getElementById('ws-total-sessions').textContent = sessions.length;
