@@ -54,6 +54,12 @@ function mondayOf(iso) {
   dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7));
   return localDateStr(dt);
 }
+// "19:00–20:30 IST · Antenatal care (MRCOG_P1_A)"
+function sessionShort(s, batch) {
+  const b = batch || batchById(s.batch_id) || {};
+  const topic = s.session_name || s.session_no || 'Session';
+  return `${String(s.start_time).slice(0, 5)}–${String(s.end_time).slice(0, 5)} ${s.timezone} · ${topic}${b.batch_name ? ` (${b.batch_name})` : ''}`;
+}
 const isLiveAssigned = s => s.confirmation_status !== 'Cancelled' && !s.is_tbc && Array.isArray(s.mentor_ids) && s.mentor_ids.length > 0;
 
 // Batch status from its dates (falls back to the status chosen when it was created).
@@ -163,7 +169,7 @@ function renderCalendar() {
       ? (list.length ? `<div class="flex flex-wrap gap-0.5">${list.slice(0, 6).map(it => `<span class="w-1.5 h-1.5 rounded-full ${dotColour(it)}"></span>`).join('')}</div>${list.length > 1 ? `<div class="text-[10px] text-slate-500 leading-none">${list.length}</div>` : ''}` : '')
       : list.slice(0, 3).map(it => it.kind === 'key'
       ? `<div class="truncate rounded px-1.5 py-0.5 text-[11px] font-semibold bg-purple-100 text-purple-800" title="${esc(it.k.label)} — ${esc(it.k.course)} / ${esc(it.k.stream)}">📌 ${esc(it.k.label)} · ${esc(it.k.stream)}</div>`
-      : `<div class="truncate rounded px-1.5 py-0.5 text-[11px] ${sessionColour(it.s)}" title="${esc(it.s.session_name)} — ${esc(it.mentors)}">${esc(String(it.s.start_time).slice(0, 5))}${it.s.timezone !== 'IST' ? ' ' + esc(it.s.timezone) : ''} ${esc(it.b.stream_name || '')} · ${esc(it.mentors)}</div>`).join('');
+      : `<div class="truncate rounded px-1.5 py-0.5 text-[11px] ${sessionColour(it.s)}" title="${esc(it.s.session_name)} — ${esc(it.b.batch_name || '')} — Mentor: ${esc(it.mentors)}">${esc(String(it.s.start_time).slice(0, 5))}${it.s.timezone !== 'IST' ? ' ' + esc(it.s.timezone) : ''} ${esc(it.s.session_name || it.s.session_no || '')} · ${esc(it.b.batch_name || '')}</div>`).join('');
     const more = !compact && list.length > 3 ? `<div class="text-[11px] text-slate-500 px-1">+${list.length - 3} more</div>` : '';
     cells += `
       <button type="button" onclick="calSelectDay('${iso}')" class="${compact ? 'cal-compact-cell' : ''} flex flex-col justify-start items-stretch text-left min-h-[104px] p-1.5 border-t border-l border-slate-200 space-y-1
@@ -187,8 +193,8 @@ function renderCalendar() {
         <div class="p-3 rounded-lg border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-sm">
           <div>
             <span class="font-mono text-xs font-bold text-blue-800">${esc(String(it.s.start_time).slice(0, 5))}–${esc(String(it.s.end_time).slice(0, 5))} ${esc(it.s.timezone)}</span>
-            <span class="ml-2 font-semibold">${esc(it.s.session_no)} · ${esc(it.s.session_name)}</span>
-            <div class="text-xs text-slate-600">${esc(it.b.course_name || '')} / ${esc(it.b.stream_name || '')} — ${esc(it.b.batch_name || '')} · Mentor: <b>${esc(it.mentors)}</b></div>
+            <span class="ml-2 font-semibold">${esc(it.s.session_name || '(no topic)')}</span> <span class="text-xs text-slate-500">${esc(it.s.session_no || '')}</span>
+            <div class="text-xs text-slate-600">Batch: <b>${esc(it.b.batch_name || '-')}</b> · ${esc(it.b.course_name || '')} / ${esc(it.b.stream_name || '')} · Mentor: <b>${esc(it.mentors)}</b></div>
           </div>
           <div class="flex items-center gap-2">
             <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${sessionColour(it.s)}">${esc(it.s.confirmation_status)}</span>
@@ -303,14 +309,14 @@ function buildMentorReport() {
 
     const hours = list.reduce((t, x) => t + (x.b - x.a) / 60, 0);
     // Back-to-back: next session starts within `gap` minutes of the previous one ending.
-    const b2b = [];
-    const overlaps = [];
+    const b2b = [], overlaps = [];           // text, for the table and CSV
+    const b2bPairs = [], overlapPairs = [];  // the actual sessions, for the details panel
     for (let i = 1; i < list.length; i++) {
       const prev = list[i - 1], cur = list[i];
       const between = cur.a - prev.b;
-      const label = `${niceDate(cur.s.session_date)}: ${String(prev.s.start_time).slice(0, 5)}–${String(prev.s.end_time).slice(0, 5)} ${prev.s.timezone} (${prev.batch.stream_name || ''}) → ${String(cur.s.start_time).slice(0, 5)} ${cur.s.timezone} (${cur.batch.stream_name || ''})`;
-      if (between < 0) overlaps.push(label);
-      else if (between <= gap) b2b.push(`${label}, ${between} min gap`);
+      const label = `${niceDate(cur.s.session_date)}: ${sessionShort(prev.s, prev.batch)} → ${sessionShort(cur.s, cur.batch)}`;
+      if (between < 0) { overlaps.push(label); overlapPairs.push({ prev, cur, gap: between }); }
+      else if (between <= gap) { b2b.push(`${label}, ${between} min gap`); b2bPairs.push({ prev, cur, gap: between }); }
     }
     const byDay = {}, byWeek = {};
     list.forEach(x => {
@@ -329,7 +335,7 @@ function buildMentorReport() {
     if (busyDays.length || heavyWeeks.length) flags.push('Overloaded');
     if (!list.length && d.active) flags.push('No sessions');
     rows.push({
-      d, list, hours, b2b, overlaps, busyDays, heavyWeeks, maxDay, maxWeek, cap, flags,
+      d, list, hours, b2b, overlaps, b2bPairs, overlapPairs, busyDays, heavyWeeks, maxDay, maxWeek, cap, flags,
       overloaded: !!(busyDays.length || heavyWeeks.length),
       idle: !list.length && d.active
     });
@@ -425,25 +431,27 @@ function renderMentorReport() {
         <div class="overflow-x-auto">
           <table class="w-full text-left text-sm border-collapse">
             <thead><tr class="bg-slate-100 text-slate-700 text-xs uppercase">
-              <th class="py-2.5 px-3">Mentor</th><th class="py-2.5 px-3">Courses / Streams</th><th class="py-2.5 px-3">Sessions</th>
+              <th class="py-2.5 px-3">Mentor</th><th class="py-2.5 px-3">Sessions</th>
               <th class="py-2.5 px-3">Hours</th><th class="py-2.5 px-3">Busiest week</th><th class="py-2.5 px-3">Busiest day</th>
               <th class="py-2.5 px-3">Flags</th><th class="py-2.5 px-3">Details</th>
             </tr></thead>
             <tbody class="divide-y divide-slate-200">
-              ${view.length === 0 ? `<tr><td colspan="8" class="py-8 text-center text-slate-500">No mentors in this list for the chosen period.</td></tr>` : view.map(r => `
+              ${view.length === 0 ? `<tr><td colspan="7" class="py-8 text-center text-slate-500">No mentors in this list for the chosen period.</td></tr>` : view.map((r, idx) => `
               <tr class="align-top hover:bg-slate-50">
                 <td class="py-2.5 px-3"><div class="font-semibold text-slate-900">${esc(r.d.name)}</div><div class="text-[11px] text-slate-500">${esc(r.d.code || '')} ${r.d.designation ? '· ' + esc(r.d.designation) : ''} ${r.d.active ? '' : '· <b>Inactive</b>'}</div></td>
-                <td class="py-2.5 px-3 text-xs text-slate-600 max-w-[240px]">${esc([...r.d.streams].join(', '))}</td>
-                <td class="py-2.5 px-3 font-semibold">${r.list.length}</td>
+                <td class="py-2.5 px-3 font-semibold">${r.list.length ? `<button type="button" onclick="openMentorSessions(${idx}, 'all')" class="text-blue-800 underline decoration-dotted underline-offset-2 hover:text-blue-600" title="See all sessions">${r.list.length}</button>` : '0'}</td>
                 <td class="py-2.5 px-3">${r.hours.toFixed(1)}</td>
                 <td class="py-2.5 px-3 ${r.maxWeek > r.cap ? 'text-red-700 font-semibold' : ''}">${r.maxWeek.toFixed(1)} / ${r.cap} hrs</td>
                 <td class="py-2.5 px-3 ${r.maxDay >= rep.perDayLimit ? 'text-red-700 font-semibold' : ''}">${r.maxDay} session${r.maxDay === 1 ? '' : 's'}</td>
-                <td class="py-2.5 px-3">${r.flags.map(f => `<span class="inline-block mb-1 mr-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${flagChip(f)}">${f}</span>`).join('') || '<span class="text-xs text-emerald-700">OK</span>'}</td>
-                <td class="py-2.5 px-3 text-[11px] text-slate-600 max-w-[380px]">
-                  ${r.overlaps.map(t => `<div class="text-red-700">⚠ Overlap: ${esc(t)}</div>`).join('')}
-                  ${r.b2b.slice(0, 3).map(t => `<div>↔ ${esc(t)}</div>`).join('')}${r.b2b.length > 3 ? `<div>…and ${r.b2b.length - 3} more back-to-back</div>` : ''}
-                  ${r.busyDays.slice(0, 3).map(([d, n]) => `<div>📅 ${esc(niceDate(d))}: ${n} sessions</div>`).join('')}
-                  ${r.heavyWeeks.slice(0, 3).map(([w, h]) => `<div>🗓 Week of ${esc(niceDate(w))}: ${h.toFixed(1)} hrs</div>`).join('')}
+                <td class="py-2.5 px-3">${r.flags.map(f => f === 'No sessions'
+                  ? `<span class="inline-block mb-1 mr-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${flagChip(f)}">${f}</span>`
+                  : `<button type="button" onclick="openMentorSessions(${idx}, '${{ 'Back-to-back': 'b2b', 'Double-booked': 'overlap', 'Overloaded': 'busy' }[f]}')" title="Click to see the sessions" class="inline-block mb-1 mr-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${flagChip(f)} hover:ring-2 hover:ring-offset-1 hover:ring-blue-300 cursor-pointer">${f} ›</button>`).join('') || '<span class="text-xs text-emerald-700">OK</span>'}</td>
+                <td class="py-2.5 px-3 text-[11px] text-slate-600 max-w-[420px]">
+                  ${r.overlaps.slice(0, 2).map(t => `<button type="button" onclick="openMentorSessions(${idx}, 'overlap')" class="block text-left text-red-700 hover:underline">⚠ Overlap: ${esc(t)}</button>`).join('')}
+                  ${r.b2b.slice(0, 2).map(t => `<button type="button" onclick="openMentorSessions(${idx}, 'b2b')" class="block text-left hover:underline hover:text-blue-800">↔ ${esc(t)}</button>`).join('')}
+                  ${r.busyDays.slice(0, 2).map(([d, n]) => `<button type="button" onclick="openMentorSessions(${idx}, 'busy')" class="block text-left hover:underline hover:text-blue-800">📅 ${esc(niceDate(d))}: ${n} sessions</button>`).join('')}
+                  ${r.heavyWeeks.slice(0, 2).map(([w, h]) => `<button type="button" onclick="openMentorSessions(${idx}, 'busy')" class="block text-left hover:underline hover:text-blue-800">🗓 Week of ${esc(niceDate(w))}: ${h.toFixed(1)} hrs</button>`).join('')}
+                  ${(r.overlaps.length > 2 || r.b2b.length > 2 || r.busyDays.length > 2 || r.heavyWeeks.length > 2) ? `<button type="button" onclick="openMentorSessions(${idx}, 'all')" class="block text-left font-semibold text-blue-800 hover:underline">See all details ›</button>` : ''}
                 </td>
               </tr>`).join('')}
             </tbody>
@@ -452,6 +460,101 @@ function renderMentorReport() {
       </div>
     </div>`;
 }
+
+function sessionMiniCard(x, extraClass = '') {
+  const s = x.s, b = x.batch || batchById(s.batch_id) || {};
+  return `
+    <div class="flex-1 min-w-0 rounded-lg border bg-white p-3 ${extraClass}">
+      <div class="flex items-start justify-between gap-2">
+        <div class="font-mono text-xs font-bold text-blue-800">${esc(niceDate(s.session_date))} · ${esc(String(s.start_time).slice(0, 5))}–${esc(String(s.end_time).slice(0, 5))} ${esc(s.timezone)}</div>
+        <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full ${sessionColour(s)}">${esc(s.confirmation_status)}</span>
+      </div>
+      <div class="mt-1 font-semibold text-slate-900">${esc(s.session_name || '(no topic)')}</div>
+      <div class="text-xs text-slate-600">${esc(s.session_no || '')}${b.batch_name ? ` · Batch: <b>${esc(b.batch_name)}</b>` : ''}</div>
+      <div class="text-[11px] text-slate-500">${esc(b.course_name || '')}${b.stream_name ? ' / ' + esc(b.stream_name) : ''}</div>
+      <button type="button" onclick="closeMentorSessions(); calOpenSession('${esc(s.batch_id)}','${esc(s.id)}')" class="mt-2 px-2.5 py-1 rounded-md bg-blue-900 hover:bg-blue-800 text-white text-[11px] font-semibold">Open / Edit</button>
+    </div>`;
+}
+
+function pairBlock(p, kind) {
+  const isOverlap = kind === 'overlap';
+  const mid = isOverlap
+    ? `<span class="text-[11px] font-bold px-2 py-1 rounded-full bg-red-600 text-white whitespace-nowrap">Overlap ${-p.gap} min</span>`
+    : `<span class="text-[11px] font-bold px-2 py-1 rounded-full bg-orange-100 text-orange-800 whitespace-nowrap">${p.gap === 0 ? 'No gap' : p.gap + ' min gap'}</span>`;
+  return `
+    <div class="flex flex-col md:flex-row md:items-center gap-2 p-2 rounded-xl ${isOverlap ? 'bg-red-50' : 'bg-orange-50'}">
+      ${sessionMiniCard(p.prev)}
+      <div class="flex md:flex-col items-center justify-center gap-1 text-slate-500"><span class="md:hidden">↓</span><span class="hidden md:inline">→</span>${mid}</div>
+      ${sessionMiniCard(p.cur)}
+    </div>`;
+}
+
+function openMentorSessions(idx, focus) {
+  const r = (window.__reportView || [])[idx];
+  if (!r) return;
+  const [from, to] = reportRange();
+  const byDay = {};
+  r.list.forEach(x => { (byDay[x.s.session_date] = byDay[x.s.session_date] || []).push(x); });
+  const busySet = new Set(r.busyDays.map(([d]) => d));
+  const inPair = new Set([...r.b2bPairs, ...r.overlapPairs].flatMap(p => [p.prev.s.id, p.cur.s.id]));
+  const section = (id, title, body, cls = '') => `
+    <section id="ms-${id}" class="scroll-mt-24">
+      <h4 class="text-sm font-bold mb-2 ${cls}">${title}</h4>
+      ${body}
+    </section>`;
+
+  const parts = [];
+  if (r.overlapPairs.length) parts.push(section('overlap', `⚠ Double-booked — ${r.overlapPairs.length} overlap${r.overlapPairs.length === 1 ? '' : 's'}`,
+    `<div class="space-y-3">${r.overlapPairs.map(p => pairBlock(p, 'overlap')).join('')}</div>`, 'text-red-700'));
+  if (r.b2bPairs.length) parts.push(section('b2b', `↔ Back-to-back — ${r.b2bPairs.length} pair${r.b2bPairs.length === 1 ? '' : 's'} (next class within ${Number(repState.gap) || 0} min)`,
+    `<div class="space-y-3">${r.b2bPairs.map(p => pairBlock(p, 'b2b')).join('')}</div>`, 'text-orange-800'));
+  if (r.busyDays.length || r.heavyWeeks.length) parts.push(section('busy', '📅 Overloaded days and weeks',
+    `<div class="space-y-3">
+      ${r.busyDays.map(([d, n]) => `
+        <div class="p-2 rounded-xl bg-red-50">
+          <div class="text-xs font-bold text-red-800 mb-2">${esc(niceDate(d))} — ${n} sessions in one day</div>
+          <div class="grid md:grid-cols-2 gap-2">${(byDay[d] || []).map(x => sessionMiniCard(x)).join('')}</div>
+        </div>`).join('')}
+      ${r.heavyWeeks.map(([w, h]) => `<div class="p-3 rounded-xl bg-red-50 text-xs font-semibold text-red-800">🗓 Week of ${esc(niceDate(w))}: ${h.toFixed(1)} hours (limit ${r.cap})</div>`).join('')}
+    </div>`, 'text-red-800'));
+  parts.push(section('all', `All sessions in the period (${r.list.length})`,
+    `<div class="space-y-2">${Object.keys(byDay).sort().map(d => `
+      <div>
+        <div class="text-[11px] font-bold uppercase text-slate-500 mb-1">${esc(niceDate(d))}${busySet.has(d) ? ' · <span class="text-red-700">overloaded day</span>' : ''}</div>
+        <div class="grid md:grid-cols-2 gap-2">${byDay[d].map(x => sessionMiniCard(x, inPair.has(x.s.id) ? 'border-orange-300' : 'border-slate-200')).join('')}</div>
+      </div>`).join('') || '<p class="text-sm text-slate-500">No sessions.</p>'}</div>`));
+
+  let modal = document.getElementById('mentor-sessions-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'mentor-sessions-modal';
+    modal.className = 'fixed inset-0 z-50 bg-black/50 flex items-end md:items-center justify-center md:p-4';
+    modal.addEventListener('click', e => { if (e.target === modal) closeMentorSessions(); });
+    document.body.appendChild(modal);
+  }
+  modal.innerHTML = `
+    <div class="bg-slate-50 w-full md:max-w-4xl max-h-[92vh] md:max-h-[88vh] overflow-y-auto rounded-t-2xl md:rounded-2xl shadow-xl">
+      <div class="sticky top-0 z-10 bg-white border-b border-slate-200 px-4 md:px-5 py-3 flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 class="font-bold text-slate-900 truncate">${esc(r.d.name)}</h3>
+          <p class="text-xs text-slate-500">${esc(niceDate(from))} to ${esc(niceDate(to))} · ${r.list.length} session${r.list.length === 1 ? '' : 's'} · ${r.hours.toFixed(1)} hrs</p>
+        </div>
+        <button type="button" onclick="closeMentorSessions()" class="shrink-0 w-9 h-9 rounded-lg border border-slate-300 text-slate-600 font-bold" aria-label="Close">✕</button>
+      </div>
+      <div class="p-4 md:p-5 space-y-6">${parts.join('')}</div>
+    </div>`;
+  modal.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  const target = document.getElementById('ms-' + focus);
+  if (target && focus !== 'all') setTimeout(() => target.scrollIntoView({ block: 'start' }), 30);
+}
+
+function closeMentorSessions() {
+  const modal = document.getElementById('mentor-sessions-modal');
+  if (modal) modal.classList.add('hidden');
+  document.body.style.overflow = '';
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMentorSessions(); });
 
 function exportMentorReport() {
   const rep = buildMentorReport();

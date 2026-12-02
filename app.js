@@ -523,15 +523,20 @@ async function loadHomeDashboard() {
   if (todayList.length === 0) {
     tDiv.innerHTML = `<p class="text-sm text-slate-500 text-center py-6">No live sessions scheduled for today.</p>`;
   } else {
-    tDiv.innerHTML = todayList.map(s => `
-      <div class="p-4 rounded-lg border border-slate-200 flex items-center justify-between">
-        <div>
+    const byTime = [...todayList].sort((x, y) => sessionUtcRange(x.session_date, x.start_time, x.end_time, x.timezone)[0] - sessionUtcRange(y.session_date, y.start_time, y.end_time, y.timezone)[0]);
+    tDiv.innerHTML = byTime.map(s => {
+      const b = allBatchesCache.find(x => x.id === s.batch_id) || {};
+      const mentors = s.is_tbc ? 'TBC' : (s.mentor_ids || []).map(id => allMentorsCache.find(m => m.id === id)?.name || 'Doctor').join(', ') || 'Unassigned';
+      return `
+      <div class="p-4 rounded-lg border border-slate-200 flex items-center justify-between gap-3">
+        <div class="min-w-0">
           <span class="text-xs font-mono font-bold text-blue-800">${esc(s.start_time.slice(0,5))} - ${esc(s.end_time.slice(0,5))} ${esc(s.timezone)}</span>
           <h4 class="font-semibold text-slate-900">${esc(s.session_name)}</h4>
-          <p class="text-xs text-slate-500">${esc(s.session_no)}</p>
+          <p class="text-xs text-slate-600">${esc(s.session_no)} · Batch: <b>${esc(b.batch_name || '-')}</b></p>
+          <p class="text-xs text-slate-500">${esc(b.course_name || '')}${b.stream_name ? ' / ' + esc(b.stream_name) : ''} · Mentor: <b>${esc(mentors)}</b></p>
         </div>
-        <span class="text-xs font-semibold px-3 py-1 rounded-full bg-blue-50 text-blue-800">${esc(s.confirmation_status)}</span>
-      </div>`).join('');
+        <span class="shrink-0 text-xs font-semibold px-3 py-1 rounded-full bg-blue-50 text-blue-800">${esc(s.confirmation_status)}</span>
+      </div>`; }).join('');
   }
 }
 
@@ -843,7 +848,7 @@ document.getElementById('add-session-form').addEventListener('submit', async (e)
 
       if (clashed.length > 0) {
         document.getElementById('clash-alert-msg').textContent =
-          `${clashed.join(', ')} is already booked in ${ex.batches?.course_name} (${ex.batches?.stream_name} — ${ex.batches?.batch_name} | ${ex.session_no}) on ${ex.session_date} from ${ex.start_time.slice(0,5)} to ${ex.end_time.slice(0,5)} ${ex.timezone}.`;
+          `${clashed.join(', ')} is already booked for "${ex.session_name || ex.session_no}" in batch ${ex.batches?.batch_name} (${ex.batches?.course_name} / ${ex.batches?.stream_name} | ${ex.session_no}) on ${ex.session_date} from ${ex.start_time.slice(0,5)} to ${ex.end_time.slice(0,5)} ${ex.timezone}.`;
         clashBox.classList.remove('hidden');
         return;
       }
