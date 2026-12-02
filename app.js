@@ -6,7 +6,10 @@
 const SUPABASE_URL = 'https://nonqxmjqucwlcqqgjqft.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_BpOygLJRU4lgYAct2F0YLQ_WBmiPITO';
 
-const COURSE_STREAMS_MAP = {"MRCOG": ["MRCOG", "MRCOG PART-1", "MRCOG PART-2", "MRCOG PART-3"], "MRCEM": ["MRCEM", "MRCEM INTERMEDIATE SBA", "MRCEM OSCE", "MRCEM PRIMARY"], "MRCP": ["MRCP", "MRCP PACES", "MRCP PART-1", "MRCP PART-2"], "MRCPCH": ["MRCPCH", "MRCPCH AKP", "MRCPCH CLINICAL", "MRCPCH FOP & TAS"], "MRCPI": ["MRCPI", "MRCPI OBG PART-2 OSCE", "MRCPI OBG PART-2 WRITTEN"], "MRCS": ["MRCS", "MRCS PART-A", "MRCS PART-B ENT", "MRCS PART-B GENERAL SURGERY", "MRCS PART-B OPHTHAL"], "FCPS": ["FCPS IMM OBG", "FCPS IMM OBG TOACS", "FCPS IMM SURGERY", "FCPS OBG PART-2 EXTENDED TOACS", "FCPS OBG PART-2 WRITTEN", "FCPS PART-1"], "FRCR": ["FRCR", "FRCR PART-1", "FRCR PART-2A", "FRCR PART-2B"], "FRCS": ["FRCS SECTION 1-GENERAL SURGERY", "FRCS SECTION 2-GENERAL SURGERY"], "FMGE": ["FMGE"], "PLAB": ["PLAB", "PLAB PART-1", "PLAB PART-2"], "USMLE": ["USMLE", "USMLE STEP-1", "USMLE STEP-2 CK", "USMLE STEP-3"], "EBCOG": ["EBCOG", "EFOG-EBCOG PART-1", "EFOG-EBCOG PART-2 OSCE"], "AMC": ["AMC CAT MCQ", "AMC CLINICAL"], "MRCPSYCH": ["MRCPSYCH", "MRCPSYCH CASC", "MRCPSYCH PAPER-A", "MRCPSYCH PAPER-B"], "REPRO": ["REPRODUCTIVE MEDICINE"], "Ultrasound": ["Abdominal & Pelvic", "OBG", "Ultrasound"], "Fellowship": ["EMERGENCY MEDICINE", "OBG", "OBSTETRICS & GYNECOLOGY", "ORTHOPEDICS", "PAEDIATRICS", "RADIOLOGY", "REPRODUCTIVE MEDICINE", "SURGERY"], "Bachelor of Physiotherapy": ["Bachelor of Physiotherapy"], "CPD": ["CPD"], "Diploma": ["REPRODUCTIVE MEDICINE"], "EDAIC": ["EDAIC PART 1"], "FRCPath": ["FRCPath Part-1"], "Fellowship in Reproductive Medicine": ["Fellowship in Reproductive Medicine"], "HRO": ["HRO"], "IBCLC": ["IBCLC"], "IELTS": ["IELTS - Banglore", "Mentor – IELTS (Mysore)"], "MBBS": ["MBBS"], "MRE": ["MRE"], "MSRA": ["MSRA"], "NEET PG": ["NEET PG"], "NEET SS": ["NEET SS"], "Nurses Training": ["Nurses Training"], "OBG": ["MS/MD/DNB/OBG"], "OET": ["OET"], "Vaginal": ["Vaginal"]};
+// Built-in starting lists. Replaced by the editable lists in the database after sign-in.
+let COURSE_STREAMS_MAP = {"MRCOG": ["MRCOG", "MRCOG PART-1", "MRCOG PART-2", "MRCOG PART-3"], "MRCEM": ["MRCEM", "MRCEM INTERMEDIATE SBA", "MRCEM OSCE", "MRCEM PRIMARY"], "MRCP": ["MRCP", "MRCP PACES", "MRCP PART-1", "MRCP PART-2"], "MRCPCH": ["MRCPCH", "MRCPCH AKP", "MRCPCH CLINICAL", "MRCPCH FOP & TAS"], "MRCPI": ["MRCPI", "MRCPI OBG PART-2 OSCE", "MRCPI OBG PART-2 WRITTEN"], "MRCS": ["MRCS", "MRCS PART-A", "MRCS PART-B ENT", "MRCS PART-B GENERAL SURGERY", "MRCS PART-B OPHTHAL"], "FCPS": ["FCPS IMM OBG", "FCPS IMM OBG TOACS", "FCPS IMM SURGERY", "FCPS OBG PART-2 EXTENDED TOACS", "FCPS OBG PART-2 WRITTEN", "FCPS PART-1"], "FRCR": ["FRCR", "FRCR PART-1", "FRCR PART-2A", "FRCR PART-2B"], "FRCS": ["FRCS SECTION 1-GENERAL SURGERY", "FRCS SECTION 2-GENERAL SURGERY"], "FMGE": ["FMGE"], "PLAB": ["PLAB", "PLAB PART-1", "PLAB PART-2"], "USMLE": ["USMLE", "USMLE STEP-1", "USMLE STEP-2 CK", "USMLE STEP-3"], "EBCOG": ["EBCOG", "EFOG-EBCOG PART-1", "EFOG-EBCOG PART-2 OSCE"], "AMC": ["AMC CAT MCQ", "AMC CLINICAL"], "MRCPSYCH": ["MRCPSYCH", "MRCPSYCH CASC", "MRCPSYCH PAPER-A", "MRCPSYCH PAPER-B"], "REPRO": ["REPRODUCTIVE MEDICINE"], "Ultrasound": ["Abdominal & Pelvic", "OBG", "Ultrasound"], "Fellowship": ["EMERGENCY MEDICINE", "OBG", "OBSTETRICS & GYNECOLOGY", "ORTHOPEDICS", "PAEDIATRICS", "RADIOLOGY", "REPRODUCTIVE MEDICINE", "SURGERY"], "Bachelor of Physiotherapy": ["Bachelor of Physiotherapy"], "CPD": ["CPD"], "Diploma": ["REPRODUCTIVE MEDICINE"], "EDAIC": ["EDAIC PART 1"], "FRCPath": ["FRCPath Part-1"], "Fellowship in Reproductive Medicine": ["Fellowship in Reproductive Medicine"], "HRO": ["HRO"], "IBCLC": ["IBCLC"], "IELTS": ["IELTS - Banglore", "Mentor – IELTS (Mysore)"], "MBBS": ["MBBS"], "MRE": ["MRE"], "MSRA": ["MSRA"], "NEET PG": ["NEET PG"], "NEET SS": ["NEET SS"], "Nurses Training": ["Nurses Training"], "OBG": ["MS/MD/DNB/OBG"], "OET": ["OET"], "Vaginal": ["Vaginal"]};
+let DURATIONS = ['4M','3M','5M','6M','LongTerm','6Weeks','5Days','3Days'];
+const ADD_NEW = '__add_new__';
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const STATUSES = ['Confirmed','To be confirmed','Pending','Newly added Module','Not done','Cancelled'];
 // Minutes ahead of UTC for each timezone option on the session form.
@@ -84,24 +87,190 @@ function clearLocalSession() {
   localStorage.removeItem('sm_current_user');
 }
 
-function populateCourseDropdowns() {
+function populateCourseDropdowns(keep = {}) {
   const courses = Object.keys(COURSE_STREAMS_MAP);
-  document.getElementById('nb-course').innerHTML = courses.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-  document.getElementById('filter-mentor-course').innerHTML =
+  const nbCourse = document.getElementById('nb-course');
+  const nbDuration = document.getElementById('nb-duration');
+  const filterCourse = document.getElementById('filter-mentor-course');
+  const prevCourse = keep.course ?? nbCourse.value;
+  const prevDuration = keep.duration ?? nbDuration.value;
+  const prevFilter = filterCourse.value;
+
+  nbCourse.innerHTML = courses.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') +
+    `<option value="${ADD_NEW}">+ Add new course…</option>`;
+  if (courses.includes(prevCourse)) nbCourse.value = prevCourse;
+
+  nbDuration.innerHTML = DURATIONS.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('') +
+    `<option value="${ADD_NEW}">+ Add new duration…</option>`;
+  if (DURATIONS.includes(prevDuration)) nbDuration.value = prevDuration;
+
+  filterCourse.innerHTML =
     `<option value="ALL">All Courses (${courses.length})</option>` +
     courses.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-  onBatchCourseChange();
+  if (prevFilter === 'ALL' || courses.includes(prevFilter)) filterCourse.value = prevFilter || 'ALL';
+
+  fillStreams(keep.stream);
 }
 
-function onBatchCourseChange() {
+function fillStreams(keepStream) {
   const course = document.getElementById('nb-course').value;
-  const streams = COURSE_STREAMS_MAP[course] || [course];
-  document.getElementById('nb-stream').innerHTML = streams.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+  const streams = COURSE_STREAMS_MAP[course] || [];
+  const nbStream = document.getElementById('nb-stream');
+  const prev = keepStream ?? nbStream.value;
+  nbStream.innerHTML = streams.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('') +
+    `<option value="${ADD_NEW}">+ Add new stream…</option>`;
+  if (streams.includes(prev)) nbStream.value = prev;
   updateBatchPreview();
 }
 
-function openNewBatchView() {
-  onBatchCourseChange();
+// Remember the last real choice in each dropdown, so picking "+ Add new…" can be undone.
+const lastChoice = { course: null, stream: null, duration: null };
+
+function onBatchCourseChange() {
+  const sel = document.getElementById('nb-course');
+  if (sel.value === ADD_NEW) {
+    sel.value = lastChoice.course || Object.keys(COURSE_STREAMS_MAP)[0];
+    openCatalogAdd('course');
+    return;
+  }
+  lastChoice.course = sel.value;
+  fillStreams();
+}
+
+function onBatchStreamChange() {
+  const sel = document.getElementById('nb-stream');
+  if (sel.value === ADD_NEW) {
+    const streams = COURSE_STREAMS_MAP[document.getElementById('nb-course').value] || [];
+    sel.value = streams.includes(lastChoice.stream) ? lastChoice.stream : (streams[0] || '');
+    openCatalogAdd('stream');
+    return;
+  }
+  lastChoice.stream = sel.value;
+  updateBatchPreview();
+}
+
+function onBatchDurationChange() {
+  const sel = document.getElementById('nb-duration');
+  if (sel.value === ADD_NEW) {
+    sel.value = lastChoice.duration || DURATIONS[0];
+    openCatalogAdd('duration');
+    return;
+  }
+  lastChoice.duration = sel.value;
+  updateBatchPreview();
+}
+
+// ==================== EDITABLE COURSE / STREAM / DURATION LISTS ====================
+async function loadCatalog() {
+  const [cRes, dRes] = await Promise.all([
+    db.from('course_streams').select('course, stream').order('sort_order').order('created_at'),
+    db.from('batch_durations').select('label').order('sort_order').order('created_at')
+  ]);
+  if (!cRes.error && cRes.data && cRes.data.length) {
+    const map = {};
+    cRes.data.forEach(r => { (map[r.course] = map[r.course] || []).push(r.stream); });
+    COURSE_STREAMS_MAP = map;
+  }
+  if (!dRes.error && dRes.data && dRes.data.length) {
+    DURATIONS = dRes.data.map(r => r.label);
+  }
+}
+
+let catalogAddKind = null;
+
+function openCatalogAdd(kind) {
+  catalogAddKind = kind;
+  const course = document.getElementById('nb-course').value;
+  const titles = {
+    course: 'Add a new course',
+    stream: `Add a new stream to ${course}`,
+    duration: 'Add a new duration'
+  };
+  const hints = {
+    course: 'Every course needs at least one stream. Leave the stream empty to use the course name.',
+    stream: 'The new stream is saved under the course selected above.',
+    duration: 'For example: 8M, 2Weeks, 10Days. Spaces are not allowed, because the duration is part of the batch name.'
+  };
+  document.getElementById('cat-title').textContent = titles[kind];
+  document.getElementById('cat-hint').textContent = hints[kind];
+  document.getElementById('cat-main').placeholder =
+    kind === 'course' ? 'Course name, e.g. FRCOphth' : kind === 'stream' ? 'Stream name, e.g. MRCOG PART-1 OSCE' : 'Duration, e.g. 8M';
+  document.getElementById('cat-main').value = '';
+  document.getElementById('cat-second').value = '';
+  document.getElementById('cat-second-wrap').classList.toggle('hidden', kind !== 'course');
+  document.getElementById('cat-error').textContent = '';
+  document.getElementById('catalog-add-panel').classList.remove('hidden');
+  document.getElementById('cat-main').focus();
+}
+
+function closeCatalogAdd() {
+  catalogAddKind = null;
+  document.getElementById('catalog-add-panel').classList.add('hidden');
+}
+
+const tidy = v => v.trim().replace(/\s+/g, ' ');
+
+async function saveCatalogAdd() {
+  const errEl = document.getElementById('cat-error');
+  const btn = document.getElementById('cat-save-btn');
+  errEl.textContent = '';
+  const main = tidy(document.getElementById('cat-main').value);
+  if (!main) { errEl.textContent = 'Please type a name first.'; return; }
+
+  let keep = {};
+  let error = null;
+  btn.disabled = true;
+
+  if (catalogAddKind === 'course') {
+    if (Object.keys(COURSE_STREAMS_MAP).some(c => c.toLowerCase() === main.toLowerCase())) {
+      errEl.textContent = `"${main}" is already in the list.`;
+      btn.disabled = false;
+      return;
+    }
+    const stream = tidy(document.getElementById('cat-second').value) || main;
+    ({ error } = await db.from('course_streams').insert([{ course: main, stream }]));
+    keep = { course: main, stream };
+  } else if (catalogAddKind === 'stream') {
+    const course = document.getElementById('nb-course').value;
+    if ((COURSE_STREAMS_MAP[course] || []).some(s => s.toLowerCase() === main.toLowerCase())) {
+      errEl.textContent = `"${main}" is already a stream of ${course}.`;
+      btn.disabled = false;
+      return;
+    }
+    ({ error } = await db.from('course_streams').insert([{ course, stream: main }]));
+    keep = { course, stream: main };
+  } else if (catalogAddKind === 'duration') {
+    const label = main.replace(/\s+/g, '');
+    if (DURATIONS.some(d => d.toLowerCase() === label.toLowerCase())) {
+      errEl.textContent = `"${label}" is already in the list.`;
+      btn.disabled = false;
+      return;
+    }
+    ({ error } = await db.from('batch_durations').insert([{ label }]));
+    keep = { duration: label };
+  }
+  btn.disabled = false;
+
+  if (error) {
+    errEl.textContent = error.code === '23505' ? 'That entry already exists.' : `Could not save: ${error.message}`;
+    return;
+  }
+
+  await loadCatalog();
+  populateCourseDropdowns(keep);
+  lastChoice.course = document.getElementById('nb-course').value;
+  lastChoice.stream = document.getElementById('nb-stream').value;
+  lastChoice.duration = document.getElementById('nb-duration').value;
+  closeCatalogAdd();
+}
+
+async function openNewBatchView() {
+  closeCatalogAdd();
+  await loadCatalog();
+  populateCourseDropdowns();
+  lastChoice.course = document.getElementById('nb-course').value;
+  lastChoice.stream = document.getElementById('nb-stream').value;
+  lastChoice.duration = document.getElementById('nb-duration').value;
   showView('view-new-batch');
 }
 
@@ -171,6 +340,7 @@ function enterApp() {
     document.getElementById('btn-admin-users').classList.remove('hidden');
   }
   showView('view-home');
+  loadCatalog().then(() => populateCourseDropdowns());
 }
 
 function showView(viewId) {
@@ -372,6 +542,11 @@ document.getElementById('new-batch-form').addEventListener('submit', async (e) =
   e.preventDefault();
   const errBox = document.getElementById('batch-error');
   errBox.classList.add('hidden');
+  if ([ 'nb-course', 'nb-stream', 'nb-duration' ].some(id => !document.getElementById(id).value || document.getElementById(id).value === ADD_NEW)) {
+    errBox.textContent = 'Please choose a course, a stream and a duration.';
+    errBox.classList.remove('hidden');
+    return;
+  }
 
   // Coordinator ID and Team Lead ID are filled in by the database.
   const { data, error } = await db.from('batches').insert([{

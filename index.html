@@ -203,14 +203,11 @@
             </div>
             <div>
               <label class="block text-sm font-medium text-slate-700 mb-1">Stream / Part *</label>
-              <select id="nb-stream" onchange="updateBatchPreview()" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-white"></select>
+              <select id="nb-stream" onchange="onBatchStreamChange()" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-white"></select>
             </div>
             <div>
               <label class="block text-sm font-medium text-slate-700 mb-1">Duration *</label>
-              <select id="nb-duration" onchange="updateBatchPreview()" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-white">
-                <option>4M</option><option>3M</option><option>5M</option><option>6M</option>
-                <option>LongTerm</option><option>6Weeks</option><option>5Days</option><option>3Days</option>
-              </select>
+              <select id="nb-duration" onchange="onBatchDurationChange()" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-white"></select>
             </div>
             <div>
               <label class="block text-sm font-medium text-slate-700 mb-1">Exam / Intake Month *</label>
@@ -229,6 +226,29 @@
             <div>
               <label class="block text-sm font-medium text-slate-700 mb-1">Sub-Batch Tag (Optional)</label>
               <input type="text" id="nb-tag" oninput="updateBatchPreview()" placeholder="e.g., Batch-A" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm" />
+            </div>
+          </div>
+
+          <p class="text-xs text-slate-500 -mt-3">Can't find a course, stream or duration? Choose <b>+ Add new…</b> at the bottom of that list.</p>
+
+          <!-- Add new course / stream / duration -->
+          <div id="catalog-add-panel" class="hidden bg-emerald-50 border border-emerald-200 rounded-lg p-4 space-y-3">
+            <div>
+              <h3 id="cat-title" class="text-sm font-bold text-emerald-900">Add new</h3>
+              <p id="cat-hint" class="text-xs text-emerald-800 mt-0.5"></p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <input type="text" id="cat-main" maxlength="120" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                onkeydown="if (event.key === 'Enter') { event.preventDefault(); saveCatalogAdd(); }" />
+              <div id="cat-second-wrap">
+                <input type="text" id="cat-second" maxlength="120" placeholder="First stream (optional), e.g. FRCOphth PART-1" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+                  onkeydown="if (event.key === 'Enter') { event.preventDefault(); saveCatalogAdd(); }" />
+              </div>
+            </div>
+            <p id="cat-error" class="text-xs font-semibold text-red-700"></p>
+            <div class="flex gap-2 justify-end">
+              <button type="button" onclick="closeCatalogAdd()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700">Cancel</button>
+              <button type="button" id="cat-save-btn" onclick="saveCatalogAdd()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Save &amp; Select</button>
             </div>
           </div>
 
