@@ -101,7 +101,7 @@
       </div>
 
       <!-- Tabs -->
-      <div class="flex gap-2 border-b border-slate-200">
+      <div class="flex gap-1 border-b border-slate-200 overflow-x-auto whitespace-nowrap">
         <button onclick="switchHomeTab('batches')" id="tab-btn-batches" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-blue-900 text-blue-900">
           Course Batches
         </button>
@@ -110,6 +110,15 @@
         </button>
         <button onclick="switchHomeTab('today')" id="tab-btn-today" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
           Today's Live Classes
+        </button>
+        <button onclick="switchHomeTab('calendar')" id="tab-btn-calendar" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+          Calendar
+        </button>
+        <button onclick="switchHomeTab('report')" id="tab-btn-report" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+          Mentor Assignment Report
+        </button>
+        <button onclick="switchHomeTab('streams')" id="tab-btn-streams" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+          Streams, Owners &amp; Key Dates
         </button>
       </div>
 
@@ -168,6 +177,15 @@
       <div id="home-tab-today" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm p-6">
         <div id="today-list" class="space-y-3"></div>
       </div>
+
+      <!-- Tab 4: Calendar (filled by modules.js) -->
+      <div id="home-tab-calendar" class="hidden"></div>
+
+      <!-- Tab 5: Mentor Assignment Report (filled by modules.js) -->
+      <div id="home-tab-report" class="hidden"></div>
+
+      <!-- Tab 6: Streams, Owners & Key Dates (filled by modules.js) -->
+      <div id="home-tab-streams" class="hidden"></div>
     </main>
 
     <!-- VIEW B: CREATE NEW BATCH PAGE -->
@@ -296,6 +314,7 @@
             <span id="ws-stream-name" class="bg-amber-400/20 text-amber-200 text-xs font-semibold px-2.5 py-1 rounded">MRCOG PART-2</span>
           </div>
           <h2 id="ws-batch-name" class="text-2xl font-bold mt-2">Batch Name</h2>
+          <div id="ws-key-dates" class="flex flex-wrap gap-2 mt-2"></div>
         </div>
 
         <div class="flex flex-wrap gap-4 text-xs bg-blue-900/60 p-3.5 rounded-lg border border-blue-800">
@@ -500,5 +519,6 @@
 
   <!-- ==================== JAVASCRIPT LOGIC ==================== -->
   <script src="app.js"></script>
+  <script src="modules.js"></script>
 </body>
 </html>

@@ -21,6 +21,8 @@ let activeBatch = null;
 let allMentorsCache = [];
 let allSessionsCache = [];
 let selectedMentorIds = [];
+let allBatchesCache = [];     // every batch (not filtered by role)
+let visibleBatchIds = new Set(); // batches this user sees on the dashboard
 let batchSessionsCache = [];   // sessions of the batch that is open
 let editingSessionId = null;   // set while an existing session is being edited
 
@@ -376,8 +378,12 @@ function showView(viewId) {
   if (viewId === 'view-home') loadHomeDashboard();
 }
 
+const HOME_TABS = ['batches', 'mentors', 'today', 'calendar', 'report', 'streams'];
+let activeHomeTab = 'batches';
+
 function switchHomeTab(tab) {
-  ['batches', 'mentors', 'today'].forEach(t => {
+  activeHomeTab = tab;
+  HOME_TABS.forEach(t => {
     document.getElementById(`home-tab-${t}`).classList.add('hidden');
     const btn = document.getElementById(`tab-btn-${t}`);
     btn.classList.remove('border-blue-900', 'text-blue-900');
@@ -387,6 +393,7 @@ function switchHomeTab(tab) {
   const activeBtn = document.getElementById(`tab-btn-${tab}`);
   activeBtn.classList.add('border-blue-900', 'text-blue-900');
   activeBtn.classList.remove('border-transparent', 'text-slate-500');
+  if (typeof renderExtraTab === 'function') renderExtraTab(tab);
 }
 
 function extractMentorCourseStream(m) {
@@ -423,6 +430,7 @@ async function loadHomeDashboard() {
   }
 
   let batches = bRes.data || [];
+  allBatchesCache = batches;
   allSessionsCache = sRes.data || [];
   allMentorsCache = mRes.data || [];
   refreshMentorCourseFilter();
@@ -433,7 +441,7 @@ async function loadHomeDashboard() {
     );
   }
 
-  const visibleBatchIds = new Set(batches.map(b => b.id));
+  visibleBatchIds = new Set(batches.map(b => b.id));
   const visibleSessions = currentUser.role === 'SuperAdmin'
     ? allSessionsCache
     : allSessionsCache.filter(s => visibleBatchIds.has(s.batch_id));
@@ -481,6 +489,7 @@ async function loadHomeDashboard() {
   }
 
   renderMentorOccupancyTable();
+  if (typeof loadExtraData === 'function') loadExtraData().then(() => renderExtraTab(activeHomeTab));
 
   const tDiv = document.getElementById('today-list');
   if (todayList.length === 0) {
@@ -633,6 +642,7 @@ async function openBatchWorkspace(batchId) {
 
   refreshWorkspaceMentors();
   renderSessionRows(sessions);
+  if (typeof renderBatchKeyDates === 'function') renderBatchKeyDates();
 }
 
 function getWorkspaceFilteredMentors() {
