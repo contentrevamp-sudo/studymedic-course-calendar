@@ -418,6 +418,33 @@ async function ensureSignedIn() {
   return true;
 }
 
+// ==================== WELCOME GREETING ====================
+// "Good morning / afternoon / evening, <first name>" using the user's own clock.
+function greetingFor(hour) {
+  if (hour >= 5 && hour < 12) return { text: 'Good morning', icon: '🌅' };
+  if (hour >= 12 && hour < 17) return { text: 'Good afternoon', icon: '☀️' };
+  if (hour >= 17 && hour < 21) return { text: 'Good evening', icon: '🌆' };
+  return { text: 'Good evening', icon: '🌙' };
+}
+
+let __greetCounts = { today: 0, pending: 0 };
+function renderGreeting(todayCount, pendingCount) {
+  if (todayCount !== undefined) __greetCounts = { today: todayCount, pending: pendingCount };
+  if (!currentUser) return;
+  const now = new Date();
+  const g = greetingFor(now.getHours());
+  const first = String(currentUser.full_name || currentUser.user_id || '').trim().split(/\s+/)[0] || 'there';
+  const dateText = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const { today, pending } = __greetCounts;
+  const todayText = today === 0 ? 'No live classes today' : `${today} live class${today === 1 ? '' : 'es'} today`;
+  const pendingText = pending ? ` · ${pending} session${pending === 1 ? '' : 's'} waiting for confirmation` : '';
+  document.getElementById('welcome-icon').textContent = g.icon;
+  document.getElementById('welcome-title').textContent = `${g.text}, ${first}!`;
+  document.getElementById('welcome-sub').textContent = `${dateText} · ${todayText}${pendingText}`;
+}
+// Keep the greeting right if the app stays open across morning/afternoon/evening.
+setInterval(() => renderGreeting(), 60 * 1000);
+
 // ==================== HOME DASHBOARD ====================
 async function loadHomeDashboard() {
   const [bRes, sRes, mRes] = await Promise.all([
@@ -456,6 +483,7 @@ async function loadHomeDashboard() {
   document.getElementById('kpi-assigned').textContent = assigned.length;
   document.getElementById('kpi-today').textContent = todayList.length;
   document.getElementById('kpi-pending').textContent = pending.length;
+  renderGreeting(todayList.length, pending.length);
 
   const bTbody = document.getElementById('batches-tbody');
   if (batches.length === 0) {
