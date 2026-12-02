@@ -295,6 +295,7 @@ async function saveCatalogAdd() {
 
 async function openNewBatchView() {
   closeCatalogAdd();
+  if (typeof nbKdReset === 'function') nbKdReset();
   await loadCatalog();
   populateCourseDropdowns();
   lastChoice.course = document.getElementById('nb-course').value;
@@ -619,6 +620,14 @@ document.getElementById('new-batch-form').addEventListener('submit', async (e) =
     return;
   }
 
+  // Optional key dates typed on the form are checked before anything is saved.
+  const kd = typeof nbKdCollect === 'function' ? nbKdCollect() : { rows: [] };
+  if (kd.error) {
+    errBox.textContent = kd.error;
+    errBox.classList.remove('hidden');
+    return;
+  }
+
   // Coordinator ID and Team Lead ID are filled in by the database.
   const { data, error } = await db.from('batches').insert([{
     course_name: document.getElementById('nb-course').value,
@@ -637,7 +646,14 @@ document.getElementById('new-batch-form').addEventListener('submit', async (e) =
     errBox.classList.remove('hidden');
     return;
   }
-  openBatchWorkspace(data.id);
+  let kdError = null;
+  if (kd.rows.length) {
+    const res = await db.from('stream_key_dates').insert(kd.rows.map(r => ({ ...r, batch_id: data.id, course: data.course_name, stream: data.stream_name })));
+    kdError = res.error;
+    if (typeof loadExtraData === 'function') await loadExtraData();
+  }
+  await openBatchWorkspace(data.id);
+  if (kdError) alert(`The batch was created, but its key dates could not be saved: ${kdError.message}. You can add them in the Key dates box on this page.`);
 });
 
 // ==================== BATCH WORKSPACE ====================
@@ -660,6 +676,9 @@ async function openBatchWorkspace(batchId) {
   }
 
   activeBatch = bRes.data;
+  // Keep the shared batch list current (e.g. a batch that was just created).
+  const bi = allBatchesCache.findIndex(x => x.id === activeBatch.id);
+  if (bi >= 0) allBatchesCache[bi] = activeBatch; else allBatchesCache.unshift(activeBatch);
   const sessions = sRes.data || [];
   batchSessionsCache = sessions;
   allMentorsCache = mRes.data || [];
