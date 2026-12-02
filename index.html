@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudyMEDIC Course Calendar & Mentor Scheduler</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased">
+
+  <!-- ==================== 1. STRICT LOGIN SCREEN ==================== -->
+  <div id="login-screen" class="hidden min-h-screen bg-slate-900 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden">
+      <div class="bg-blue-950 px-8 py-7 text-center text-white">
+        <div class="w-12 h-12 bg-blue-800/70 rounded-xl flex items-center justify-center mx-auto mb-3 border border-blue-700 text-xl font-bold">
+          SM
+        </div>
+        <h1 class="text-xl font-bold tracking-tight">StudyMEDIC Portal</h1>
+        <p class="text-blue-200 text-xs mt-1">Operations & Academic Course Calendar System</p>
+      </div>
+
+      <form id="login-form" class="p-8 space-y-5">
+        <div id="login-error" class="hidden bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm"></div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Assigned User ID</label>
+          <input type="text" id="login-userid" required placeholder="e.g., SM_DILEEP" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm uppercase focus:ring-2 focus:ring-blue-600" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Password</label>
+          <input type="password" id="login-password" required placeholder="••••••••••••" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-blue-600" />
+        </div>
+
+        <button type="submit" id="login-btn" class="w-full py-2.5 px-4 bg-blue-900 hover:bg-blue-800 text-white font-semibold rounded-lg text-sm shadow-sm">
+          Sign In to Workspace
+        </button>
+
+        <div class="flex items-center justify-between pt-2 text-[11px] text-slate-400">
+          <span>Restricted Internal Access Only</span>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 2. MAIN APPLICATION SHELL ==================== -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col">
+    <!-- Top Navbar -->
+    <header class="bg-blue-950 text-white px-6 py-4 shadow-sm">
+      <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 class="text-lg font-bold tracking-tight">StudyMEDIC Course Calendar & Scheduler</h1>
+          <p class="text-xs text-blue-200" id="header-user-info">Logged in</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button id="btn-admin-mentors" onclick="openModal('modal-upload-mentors')" class="hidden px-3.5 py-2 bg-blue-900 hover:bg-blue-800 border border-blue-700 rounded-lg text-xs font-semibold">
+            + Add Mentor (Stream-Wise)
+          </button>
+          <button id="btn-admin-users" onclick="openUsersModal()" class="hidden px-3.5 py-2 bg-blue-900 hover:bg-blue-800 border border-blue-700 rounded-lg text-xs font-semibold">
+            Manage Users
+          </button>
+          <button onclick="openNewBatchView()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold shadow-sm">
+            + Create New Batch
+          </button>
+          <button onclick="openModal('modal-password')" class="px-3 py-2 bg-blue-900 hover:bg-blue-800 border border-blue-700 rounded-lg text-xs font-semibold">
+            Change Password
+          </button>
+          <button onclick="handleLogout()" class="px-3 py-2 bg-red-900/60 hover:bg-red-800 text-red-100 rounded-lg text-xs font-semibold">
+            Logout
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- VIEW A: ROLE-BASED HOME DASHBOARD -->
+    <main id="view-home" class="max-w-7xl w-full mx-auto p-6 space-y-6">
+      <!-- 4 KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <span class="text-xs font-semibold uppercase text-slate-500">Running Sessions</span>
+          <p id="kpi-running" class="text-3xl font-bold text-slate-900 mt-2">0</p>
+          <p class="text-xs text-slate-500 mt-1">Total active scheduled classes</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <span class="text-xs font-semibold uppercase text-slate-500">Assigned Sessions</span>
+          <p id="kpi-assigned" class="text-3xl font-bold text-slate-900 mt-2">0</p>
+          <p class="text-xs text-slate-500 mt-1">Mentors allocated</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-blue-200 shadow-sm bg-blue-50/40">
+          <span class="text-xs font-semibold uppercase text-blue-800">Today's Sessions</span>
+          <p id="kpi-today" class="text-3xl font-bold text-blue-950 mt-2">0</p>
+          <p class="text-xs text-blue-700 mt-1">Scheduled for today</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl border border-amber-200 shadow-sm bg-amber-50/40">
+          <span class="text-xs font-semibold uppercase text-amber-800">Pending / Unconfirmed</span>
+          <p id="kpi-pending" class="text-3xl font-bold text-amber-900 mt-2">0</p>
+          <p class="text-xs text-amber-700 mt-1">TBC mentors or unconfirmed</p>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="flex gap-2 border-b border-slate-200">
+        <button onclick="switchHomeTab('batches')" id="tab-btn-batches" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-blue-900 text-blue-900">
+          Course Batches
+        </button>
+        <button onclick="switchHomeTab('mentors')" id="tab-btn-mentors" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+          Mentor Occupancy & Availability (Stream-Wise)
+        </button>
+        <button onclick="switchHomeTab('today')" id="tab-btn-today" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+          Today's Live Classes
+        </button>
+      </div>
+
+      <!-- Tab 1: Batches Table -->
+      <div id="home-tab-batches" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b border-slate-200">
+                <th class="py-3 px-4">Batch ID</th>
+                <th class="py-3 px-4">Batch Name</th>
+                <th class="py-3 px-4">Course & Stream</th>
+                <th class="py-3 px-4">Coordinator ID</th>
+                <th class="py-3 px-4">Team Lead ID</th>
+                <th class="py-3 px-4">Sessions (Confirmed / Total)</th>
+                <th class="py-3 px-4 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="batches-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 2: Mentor Occupancy Table (Separate Stream-Wise Rows) -->
+      <div id="home-tab-mentors" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row gap-3 justify-between items-center bg-slate-50">
+          <div class="flex flex-wrap gap-2 items-center">
+            <span class="text-xs font-semibold text-slate-600">Filter by Course:</span>
+            <select id="filter-mentor-course" onchange="renderMentorOccupancyTable()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs bg-white">
+              <option value="ALL">All Courses</option>
+            </select>
+            <input type="text" id="search-mentor-input" oninput="renderMentorOccupancyTable()" placeholder="Search mentor or stream..." class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs w-56" />
+          </div>
+          <span id="mentor-count-badge" class="text-xs font-semibold text-slate-600">0 entries</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b border-slate-200">
+                <th class="py-3 px-4">Code</th>
+                <th class="py-3 px-4">Mentor Name</th>
+                <th class="py-3 px-4">Course</th>
+                <th class="py-3 px-4">Stream</th>
+                <th class="py-3 px-4">Occupied Sessions (All Time)</th>
+                <th class="py-3 px-4">Hrs This Week (All Streams)</th>
+                <th class="py-3 px-4">Available Hrs This Week</th>
+                <th class="py-3 px-4">Status</th>
+              </tr>
+            </thead>
+            <tbody id="mentors-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 3: Today's Schedule -->
+      <div id="home-tab-today" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+        <div id="today-list" class="space-y-3"></div>
+      </div>
+    </main>
+
+    <!-- VIEW B: CREATE NEW BATCH PAGE -->
+    <section id="view-new-batch" class="hidden max-w-3xl w-full mx-auto p-6">
+      <button onclick="showView('view-home')" class="text-sm font-medium text-slate-600 hover:text-slate-900 mb-4 inline-block">
+        &larr; Back to Home Dashboard
+      </button>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="bg-blue-950 px-6 py-5 text-white">
+          <h2 class="text-xl font-semibold">Create New Course Batch</h2>
+          <p class="text-blue-200 text-sm mt-1">Select the exact Course and Stream to filter the right mentors automatically.</p>
+        </div>
+
+        <form id="new-batch-form" class="p-6 space-y-6">
+          <div id="batch-error" class="hidden bg-red-50 border-l-4 border-red-600 p-4 text-sm text-red-700"></div>
+
+          <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span class="text-xs font-semibold uppercase tracking-wider text-blue-700">Generated Batch Name Preview</span>
+              <p id="batch-name-preview" class="text-lg font-bold text-slate-900 mt-0.5">MRCOG_MRCOG-PART-2_4M_November2026</p>
+            </div>
+            <div class="bg-white px-3 py-2 rounded border border-blue-200 text-right shrink-0">
+              <span class="text-[11px] text-slate-500 block">Batch ID</span>
+              <span class="text-sm font-mono font-bold text-blue-900">AUTO-GENERATED</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Course Name *</label>
+              <select id="nb-course" onchange="onBatchCourseChange()" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Stream / Part *</label>
+              <select id="nb-stream" onchange="updateBatchPreview()" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Duration *</label>
+              <select id="nb-duration" onchange="updateBatchPreview()" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-white">
+                <option>4M</option><option>3M</option><option>5M</option><option>6M</option>
+                <option>LongTerm</option><option>6Weeks</option><option>5Days</option><option>3Days</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Exam / Intake Month *</label>
+              <select id="nb-month" onchange="updateBatchPreview()" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-white">
+                <option>November</option><option>January</option><option>February</option><option>March</option>
+                <option>April</option><option>May</option><option>June</option><option>July</option>
+                <option>August</option><option>September</option><option>October</option><option>December</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Year *</label>
+              <select id="nb-year" onchange="updateBatchPreview()" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-white">
+                <option>2026</option><option>2027</option><option>2028</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Sub-Batch Tag (Optional)</label>
+              <input type="text" id="nb-tag" oninput="updateBatchPreview()" placeholder="e.g., Batch-A" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 border-t pt-4">
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Course Start Date</label>
+              <input type="date" id="nb-start" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Course End Date</label>
+              <input type="date" id="nb-end" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Batch Status</label>
+              <select id="nb-status" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                <option value="Upcoming">Upcoming</option>
+                <option value="In-Progress">In-Progress</option>
+                <option value="Completed">Completed</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-3 pt-4 border-t">
+            <button type="button" onclick="showView('view-home')" class="px-4 py-2.5 rounded-lg border border-slate-300 text-sm font-medium text-slate-700">Cancel</button>
+            <button type="submit" class="px-6 py-2.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold">
+              Create Batch & Add Sessions
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- VIEW C: BATCH SESSION SCHEDULE WORKSPACE (9 COLUMNS + STREAM-SPECIFIC MENTORS + CLASH BLOCKER) -->
+    <section id="view-batch-workspace" class="hidden max-w-7xl w-full mx-auto p-6 space-y-6">
+      <button onclick="showView('view-home')" class="text-sm font-medium text-slate-600 hover:text-slate-900 inline-block">
+        &larr; Back to Home Dashboard
+      </button>
+
+      <!-- Batch Header -->
+      <div class="bg-blue-950 text-white rounded-xl p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span id="ws-batch-code" class="bg-blue-800 text-blue-100 text-xs font-mono font-bold px-2.5 py-1 rounded">SM-B-1001</span>
+            <span id="ws-course-name" class="bg-emerald-500/20 text-emerald-200 text-xs font-semibold px-2.5 py-1 rounded">MRCOG</span>
+            <span id="ws-stream-name" class="bg-amber-400/20 text-amber-200 text-xs font-semibold px-2.5 py-1 rounded">MRCOG PART-2</span>
+          </div>
+          <h2 id="ws-batch-name" class="text-2xl font-bold mt-2">Batch Name</h2>
+        </div>
+
+        <div class="flex flex-wrap gap-4 text-xs bg-blue-900/60 p-3.5 rounded-lg border border-blue-800">
+          <div>
+            <span class="text-blue-300 block">Coordinator ID</span>
+            <span id="ws-coord-id" class="font-semibold text-white">-</span>
+          </div>
+          <div class="border-l border-blue-800 pl-4">
+            <span class="text-blue-300 block">Team Lead ID</span>
+            <span id="ws-tl-id" class="font-semibold text-white">-</span>
+          </div>
+          <div class="border-l border-blue-800 pl-4">
+            <span class="text-blue-300 block">Total Sessions</span>
+            <span id="ws-total-sessions" class="font-semibold text-white">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Schedule New Session Form -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+        <h3 class="text-base font-bold text-slate-900 mb-4">Schedule Live Session (Stream-Filtered Mentors & Cross-Stream Clash Blocker)</h3>
+
+        <div id="clash-alert-box" class="hidden mb-5 bg-red-600 text-white p-4 rounded-xl shadow-md">
+          <h4 class="font-bold text-sm uppercase tracking-wide">BOOKING BLOCKED — MENTOR SCHEDULE CONFLICT</h4>
+          <p id="clash-alert-msg" class="text-sm mt-1 text-red-50"></p>
+        </div>
+
+        <div id="session-success-box" class="hidden mb-5 bg-emerald-50 border border-emerald-200 text-emerald-800 p-3.5 rounded-lg text-sm">
+          Live session added successfully.
+        </div>
+
+        <form id="add-session-form" class="space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Session Date *</label>
+              <input type="date" id="ses-date" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Start Time *</label>
+              <input type="time" id="ses-start" value="21:00" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">End Time *</label>
+              <input type="time" id="ses-end" value="22:30" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Timezone</label>
+              <select id="ses-tz" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                <option value="IST">IST</option>
+                <option value="PST">PST</option>
+                <option value="GMT">GMT</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Session No *</label>
+              <input type="text" id="ses-no" required placeholder="Session 1" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Session Name / Module & Topic *</label>
+              <input type="text" id="ses-name" required placeholder="e.g., Antenatal Care" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Confirmation Status</label>
+              <select id="ses-status" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                <option value="Confirmed">Confirmed</option>
+                <option value="To be confirmed" selected>To be confirmed</option>
+                <option value="Pending">Pending</option>
+                <option value="Newly added Module">Newly added Module</option>
+                <option value="Not done">Not done</option>
+                <option value="Cancelled">Cancelled</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Stream-Filtered Mentors -->
+          <div class="bg-slate-50 p-4 rounded-lg border border-slate-200">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <label id="ws-mentor-filter-label" class="text-xs font-semibold text-slate-700">Select Mentor(s)</label>
+              <div class="flex items-center gap-3">
+                <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+                  <input type="checkbox" id="ses-show-all-course" onchange="refreshWorkspaceMentors()" />
+                  Show all streams in this course
+                </label>
+                <label class="flex items-center gap-2 text-xs font-medium text-amber-800 bg-amber-100 px-2.5 py-1 rounded cursor-pointer">
+                  <input type="checkbox" id="ses-tbc" onchange="toggleTbcState()" />
+                  Mark Mentor as TBC
+                </label>
+              </div>
+            </div>
+            <div id="ws-mentors-chips" class="flex flex-wrap gap-2 max-h-40 overflow-y-auto pt-1"></div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-4 items-end">
+            <div class="flex-1 w-full">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Remarks (Optional)</label>
+              <input type="text" id="ses-remarks" placeholder="Any notes..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <button type="submit" class="px-6 py-2.5 bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold rounded-lg shadow-sm shrink-0">
+              Add Session to Schedule
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 9-Column Schedule Table -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200">
+          <h3 class="font-bold text-slate-900 text-base">Batch Live Session Schedule (9-Column Standard Sheet)</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b border-slate-200">
+                <th class="py-3 px-4">SL#</th>
+                <th class="py-3 px-4">Session_Date</th>
+                <th class="py-3 px-4">Session_Month</th>
+                <th class="py-3 px-4">Session_Time</th>
+                <th class="py-3 px-4">Session_No</th>
+                <th class="py-3 px-4">Session_Name</th>
+                <th class="py-3 px-4">Mentor_Name</th>
+                <th class="py-3 px-4">Confirmation_Status</th>
+                <th class="py-3 px-4">Remarks</th>
+              </tr>
+            </thead>
+            <tbody id="ws-sessions-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== 3. SUPERADMIN MODALS ==================== -->
+  <!-- Manage Users Modal -->
+  <div id="modal-users" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl max-w-2xl w-full p-6 max-h-[90vh] overflow-y-auto space-y-5">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h2 class="text-lg font-bold text-slate-900">Manage Coordinator & Team Lead Accounts</h2>
+        <button onclick="closeModal('modal-users')" class="text-slate-500 font-bold">✕</button>
+      </div>
+      <form id="create-user-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-lg">
+        <input type="text" id="nu-id" required placeholder="User ID (e.g., SM_ATHULA)" class="rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase" />
+        <input type="text" id="nu-name" required placeholder="Full Name (e.g., Athula Prasad)" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <select id="nu-role" class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+          <option value="Coordinator">Coordinator</option>
+          <option value="TeamLead">TeamLead</option>
+          <option value="SuperAdmin">SuperAdmin</option>
+        </select>
+        <input type="text" id="nu-courses" placeholder="Courses (e.g., MRCOG, EBCOG)" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input type="text" id="nu-pass" required minlength="8" placeholder="Initial Password (min 8 chars)" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <button type="submit" class="bg-blue-900 text-white text-sm font-semibold rounded-lg py-2 px-4 hover:bg-blue-800">
+          Create User Account
+        </button>
+      </form>
+      <p id="create-user-status" class="text-xs font-semibold"></p>
+      <div id="users-list-container" class="divide-y border rounded-lg"></div>
+    </div>
+  </div>
+
+  <!-- Add Stream-Wise Mentor Modal -->
+  <div id="modal-upload-mentors" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl max-w-xl w-full p-6 space-y-4">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h2 class="text-lg font-bold text-slate-900">Add Mentor (Separate Course + Stream Entry)</h2>
+        <button onclick="closeModal('modal-upload-mentors')" class="text-slate-500 font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-600">
+        Paste one entry per line in format: <code class="bg-slate-100 px-1.5 py-0.5 rounded">Doctor Name | Course | Stream | Email / Phone</code>
+      </p>
+      <form id="upload-mentors-form" class="space-y-3">
+        <textarea id="bulk-mentors-text" rows="5" required placeholder="Dr. Sabina | EBCOG | EFOG-EBCOG PART-2 OSCE | sabina@studymedic.com&#10;Dr. Sabina | MRCOG | MRCOG PART-3 | sabina@studymedic.com" class="w-full rounded-lg border border-slate-300 p-3 text-xs font-mono"></textarea>
+        <p id="upload-mentors-status" class="text-xs font-semibold text-blue-800"></p>
+        <button type="submit" class="w-full py-2.5 bg-blue-900 text-white text-sm font-semibold rounded-lg hover:bg-blue-800">
+          Save Separate Mentor-Stream Entries
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Change Password Modal -->
+  <div id="modal-password" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl max-w-sm w-full p-6 space-y-4">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h2 class="text-lg font-bold text-slate-900">Change Password</h2>
+        <button onclick="closeModal('modal-password')" class="text-slate-500 font-bold">✕</button>
+      </div>
+      <form id="change-password-form" class="space-y-3">
+        <input type="password" id="cp-old" required placeholder="Current password" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input type="password" id="cp-new" required minlength="8" placeholder="New password (min 8 characters)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input type="password" id="cp-new2" required minlength="8" placeholder="Repeat new password" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <p id="cp-status" class="text-xs font-semibold"></p>
+        <button type="submit" class="w-full py-2.5 bg-blue-900 text-white text-sm font-semibold rounded-lg hover:bg-blue-800">Update Password</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,701 @@
+// StudyMEDIC Course Calendar & Mentor Scheduler
+// Data lives in Supabase. Passwords are checked inside the database (see supabase/migrations).
+// The publishable key below is safe to ship in the browser: Row Level Security blocks
+// every read/write unless the request carries a valid session token from app_login().
+
+const SUPABASE_URL = 'https://nonqxmjqucwlcqqgjqft.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_BpOygLJRU4lgYAct2F0YLQ_WBmiPITO';
+
+const COURSE_STREAMS_MAP = {"MRCOG": ["MRCOG", "MRCOG PART-1", "MRCOG PART-2", "MRCOG PART-3"], "MRCEM": ["MRCEM", "MRCEM INTERMEDIATE SBA", "MRCEM OSCE", "MRCEM PRIMARY"], "MRCP": ["MRCP", "MRCP PACES", "MRCP PART-1", "MRCP PART-2"], "MRCPCH": ["MRCPCH", "MRCPCH AKP", "MRCPCH CLINICAL", "MRCPCH FOP & TAS"], "MRCPI": ["MRCPI", "MRCPI OBG PART-2 OSCE", "MRCPI OBG PART-2 WRITTEN"], "MRCS": ["MRCS", "MRCS PART-A", "MRCS PART-B ENT", "MRCS PART-B GENERAL SURGERY", "MRCS PART-B OPHTHAL"], "FCPS": ["FCPS IMM OBG", "FCPS IMM OBG TOACS", "FCPS IMM SURGERY", "FCPS OBG PART-2 EXTENDED TOACS", "FCPS OBG PART-2 WRITTEN", "FCPS PART-1"], "FRCR": ["FRCR", "FRCR PART-1", "FRCR PART-2A", "FRCR PART-2B"], "FRCS": ["FRCS SECTION 1-GENERAL SURGERY", "FRCS SECTION 2-GENERAL SURGERY"], "FMGE": ["FMGE"], "PLAB": ["PLAB", "PLAB PART-1", "PLAB PART-2"], "USMLE": ["USMLE", "USMLE STEP-1", "USMLE STEP-2 CK", "USMLE STEP-3"], "EBCOG": ["EBCOG", "EFOG-EBCOG PART-1", "EFOG-EBCOG PART-2 OSCE"], "AMC": ["AMC CAT MCQ", "AMC CLINICAL"], "MRCPSYCH": ["MRCPSYCH", "MRCPSYCH CASC", "MRCPSYCH PAPER-A", "MRCPSYCH PAPER-B"], "REPRO": ["REPRODUCTIVE MEDICINE"], "Ultrasound": ["Abdominal & Pelvic", "OBG", "Ultrasound"], "Fellowship": ["EMERGENCY MEDICINE", "OBG", "OBSTETRICS & GYNECOLOGY", "ORTHOPEDICS", "PAEDIATRICS", "RADIOLOGY", "REPRODUCTIVE MEDICINE", "SURGERY"], "Bachelor of Physiotherapy": ["Bachelor of Physiotherapy"], "CPD": ["CPD"], "Diploma": ["REPRODUCTIVE MEDICINE"], "EDAIC": ["EDAIC PART 1"], "FRCPath": ["FRCPath Part-1"], "Fellowship in Reproductive Medicine": ["Fellowship in Reproductive Medicine"], "HRO": ["HRO"], "IBCLC": ["IBCLC"], "IELTS": ["IELTS - Banglore", "Mentor – IELTS (Mysore)"], "MBBS": ["MBBS"], "MRE": ["MRE"], "MSRA": ["MSRA"], "NEET PG": ["NEET PG"], "NEET SS": ["NEET SS"], "Nurses Training": ["Nurses Training"], "OBG": ["MS/MD/DNB/OBG"], "OET": ["OET"], "Vaginal": ["Vaginal"]};
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const STATUSES = ['Confirmed','To be confirmed','Pending','Newly added Module','Not done','Cancelled'];
+// Minutes ahead of UTC for each timezone option on the session form.
+const TZ_OFFSET_MIN = { IST: 330, GMT: 0, PST: -480 };
+
+let db = null;
+let currentUser = null;
+let activeBatch = null;
+let allMentorsCache = [];
+let allSessionsCache = [];
+let selectedMentorIds = [];
+
+// ==================== HELPERS ====================
+// Escape text before putting it into HTML so names/remarks can't inject code.
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+// Today's date in the user's own (local) timezone, as YYYY-MM-DD.
+function localDateStr(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function addDays(dateStr, n) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return localDateStr(new Date(y, m - 1, d + n));
+}
+function toMinutes(t) {
+  const [h, m] = String(t).split(':').map(Number);
+  return h * 60 + m;
+}
+// Convert a session to an absolute [start, end) range in UTC minutes, so sessions
+// entered in different timezones can be compared. Sessions ending at/before their
+// start time are treated as running past midnight.
+function sessionUtcRange(date, start, end, tz) {
+  const [y, m, d] = date.split('-').map(Number);
+  const dayMin = Date.UTC(y, m - 1, d) / 60000;
+  const off = TZ_OFFSET_MIN[tz] ?? 0;
+  const s = dayMin + toMinutes(start) - off;
+  let e = dayMin + toMinutes(end) - off;
+  if (e <= s) e += 1440;
+  return [s, e];
+}
+function sessionHours(s) {
+  const [a, b] = sessionUtcRange(s.session_date, s.start_time, s.end_time, s.timezone);
+  return (b - a) / 60;
+}
+function makeClient(token) {
+  return window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: token ? { 'x-app-token': token } : {} }
+  });
+}
+
+// ==================== INIT ====================
+window.addEventListener('DOMContentLoaded', async () => {
+  populateCourseDropdowns();
+
+  const token = localStorage.getItem('sm_session_token');
+  const savedUser = localStorage.getItem('sm_current_user');
+  if (token && savedUser) {
+    db = makeClient(token);
+    const { data: ok } = await db.rpc('app_is_signed_in');
+    if (ok === true) {
+      currentUser = JSON.parse(savedUser);
+      enterApp();
+      return;
+    }
+    clearLocalSession();
+  }
+  db = makeClient(null);
+  document.getElementById('login-screen').classList.remove('hidden');
+});
+
+function clearLocalSession() {
+  localStorage.removeItem('sm_session_token');
+  localStorage.removeItem('sm_current_user');
+}
+
+function populateCourseDropdowns() {
+  const courses = Object.keys(COURSE_STREAMS_MAP);
+  document.getElementById('nb-course').innerHTML = courses.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  document.getElementById('filter-mentor-course').innerHTML =
+    `<option value="ALL">All Courses (${courses.length})</option>` +
+    courses.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  onBatchCourseChange();
+}
+
+function onBatchCourseChange() {
+  const course = document.getElementById('nb-course').value;
+  const streams = COURSE_STREAMS_MAP[course] || [course];
+  document.getElementById('nb-stream').innerHTML = streams.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+  updateBatchPreview();
+}
+
+function openNewBatchView() {
+  onBatchCourseChange();
+  showView('view-new-batch');
+}
+
+// ==================== LOGIN / LOGOUT ====================
+document.getElementById('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errBox = document.getElementById('login-error');
+  const btn = document.getElementById('login-btn');
+  errBox.classList.add('hidden');
+  btn.disabled = true;
+
+  const uid = document.getElementById('login-userid').value.trim().toUpperCase();
+  const pwd = document.getElementById('login-password').value;
+  const { data, error } = await db.rpc('app_login', { p_user_id: uid, p_password: pwd });
+  btn.disabled = false;
+
+  if (error || !data || !data.ok) {
+    errBox.textContent = (data && data.error) || 'Could not sign in. Please try again.';
+    errBox.classList.remove('hidden');
+    return;
+  }
+
+  currentUser = {
+    ...data.user,
+    assigned_courses: Array.isArray(data.user.assigned_courses) ? data.user.assigned_courses : []
+  };
+  localStorage.setItem('sm_session_token', data.token);
+  localStorage.setItem('sm_current_user', JSON.stringify(currentUser));
+  db = makeClient(data.token);
+  document.getElementById('login-password').value = '';
+  document.getElementById('login-screen').classList.add('hidden');
+  enterApp();
+});
+
+async function handleLogout() {
+  try { await db.rpc('app_logout'); } catch (_) {}
+  clearLocalSession();
+  location.reload();
+}
+
+document.getElementById('change-password-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const st = document.getElementById('cp-status');
+  const n1 = document.getElementById('cp-new').value;
+  if (n1 !== document.getElementById('cp-new2').value) {
+    st.className = 'text-xs font-semibold text-red-700';
+    st.textContent = 'The two new passwords do not match.';
+    return;
+  }
+  const { data, error } = await db.rpc('app_change_password', { p_old: document.getElementById('cp-old').value, p_new: n1 });
+  if (error || !data?.ok) {
+    st.className = 'text-xs font-semibold text-red-700';
+    st.textContent = data?.error || error?.message || 'Could not change password.';
+    return;
+  }
+  st.className = 'text-xs font-semibold text-emerald-700';
+  st.textContent = 'Password updated.';
+  e.target.reset();
+});
+
+function enterApp() {
+  document.getElementById('app-shell').classList.remove('hidden');
+  document.getElementById('header-user-info').textContent =
+    `Logged in as ${currentUser.full_name} (${currentUser.user_id} • ${currentUser.role})`;
+  if (currentUser.role === 'SuperAdmin') {
+    document.getElementById('btn-admin-mentors').classList.remove('hidden');
+    document.getElementById('btn-admin-users').classList.remove('hidden');
+  }
+  showView('view-home');
+}
+
+function showView(viewId) {
+  ['view-home', 'view-new-batch', 'view-batch-workspace'].forEach(id => document.getElementById(id).classList.add('hidden'));
+  document.getElementById(viewId).classList.remove('hidden');
+  if (viewId === 'view-home') loadHomeDashboard();
+}
+
+function switchHomeTab(tab) {
+  ['batches', 'mentors', 'today'].forEach(t => {
+    document.getElementById(`home-tab-${t}`).classList.add('hidden');
+    const btn = document.getElementById(`tab-btn-${t}`);
+    btn.classList.remove('border-blue-900', 'text-blue-900');
+    btn.classList.add('border-transparent', 'text-slate-500');
+  });
+  document.getElementById(`home-tab-${tab}`).classList.remove('hidden');
+  const activeBtn = document.getElementById(`tab-btn-${tab}`);
+  activeBtn.classList.add('border-blue-900', 'text-blue-900');
+  activeBtn.classList.remove('border-transparent', 'text-slate-500');
+}
+
+function extractMentorCourseStream(m) {
+  const tags = Array.isArray(m.courses) ? m.courses : [];
+  const pairTag = tags.find(t => String(t).includes(' :: '));
+  if (pairTag) {
+    const [course, stream] = String(pairTag).split(' :: ');
+    return { course: course.trim(), stream: stream.trim() };
+  }
+  return { course: tags[0] || '-', stream: tags[0] || '-' };
+}
+
+// If the session expired, send the user back to the login screen.
+async function ensureSignedIn() {
+  const { data } = await db.rpc('app_is_signed_in');
+  if (data !== true) {
+    clearLocalSession();
+    alert('Your session has expired. Please sign in again.');
+    location.reload();
+    return false;
+  }
+  return true;
+}
+
+// ==================== HOME DASHBOARD ====================
+async function loadHomeDashboard() {
+  const [bRes, sRes, mRes] = await Promise.all([
+    db.from('batches').select('*').order('created_at', { ascending: false }),
+    db.from('live_sessions').select('*').order('session_date', { ascending: true }),
+    db.from('mentors').select('*').order('mentor_code', { ascending: true })
+  ]);
+  if (bRes.error || sRes.error || mRes.error) {
+    if (!(await ensureSignedIn())) return;
+  }
+
+  let batches = bRes.data || [];
+  allSessionsCache = sRes.data || [];
+  allMentorsCache = mRes.data || [];
+
+  if (currentUser.role === 'Coordinator' && currentUser.assigned_courses.length > 0) {
+    batches = batches.filter(b =>
+      b.coordinator_id === currentUser.user_id || currentUser.assigned_courses.includes(b.course_name)
+    );
+  }
+
+  const visibleBatchIds = new Set(batches.map(b => b.id));
+  const visibleSessions = currentUser.role === 'SuperAdmin'
+    ? allSessionsCache
+    : allSessionsCache.filter(s => visibleBatchIds.has(s.batch_id));
+
+  const todayStr = localDateStr();
+  const active = visibleSessions.filter(s => s.confirmation_status !== 'Cancelled');
+  const assigned = active.filter(s => !s.is_tbc && Array.isArray(s.mentor_ids) && s.mentor_ids.length > 0);
+  const todayList = active.filter(s => s.session_date === todayStr);
+  const pending = active.filter(s => s.is_tbc || s.confirmation_status === 'To be confirmed' || s.confirmation_status === 'Pending');
+
+  document.getElementById('kpi-running').textContent = active.length;
+  document.getElementById('kpi-assigned').textContent = assigned.length;
+  document.getElementById('kpi-today').textContent = todayList.length;
+  document.getElementById('kpi-pending').textContent = pending.length;
+
+  const bTbody = document.getElementById('batches-tbody');
+  if (batches.length === 0) {
+    bTbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-500">No batches found. Click <b>+ Create New Batch</b> to get started.</td></tr>`;
+  } else {
+    bTbody.innerHTML = batches.map(b => {
+      const bSes = allSessionsCache.filter(s => s.batch_id === b.id && s.confirmation_status !== 'Cancelled');
+      const conf = bSes.filter(s => s.confirmation_status === 'Confirmed').length;
+      const pend = bSes.filter(s => s.is_tbc || s.confirmation_status === 'To be confirmed' || s.confirmation_status === 'Pending').length;
+      return `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3.5 px-4 font-mono text-xs font-bold text-blue-900">${esc(b.batch_code || '-')}</td>
+          <td class="py-3.5 px-4 font-semibold text-slate-900">${esc(b.batch_name)}</td>
+          <td class="py-3.5 px-4">
+            <span class="font-semibold text-slate-800">${esc(b.course_name)}</span>
+            <span class="block text-xs text-blue-700">${esc(b.stream_name)}</span>
+          </td>
+          <td class="py-3.5 px-4 text-xs font-mono">${esc(b.coordinator_id || '-')}</td>
+          <td class="py-3.5 px-4 text-xs font-mono">${esc(b.team_lead_id || '-')}</td>
+          <td class="py-3.5 px-4">
+            <span class="font-semibold text-emerald-700">${conf}</span> / ${bSes.length}
+            ${pend > 0 ? `<span class="ml-2 text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">${pend} pending</span>` : ''}
+          </td>
+          <td class="py-3.5 px-4 text-right">
+            <button onclick="openBatchWorkspace('${esc(b.id)}')" class="px-3 py-1.5 bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold rounded-lg">
+              Open Schedule &rarr;
+            </button>
+          </td>
+        </tr>`;
+    }).join('');
+  }
+
+  renderMentorOccupancyTable();
+
+  const tDiv = document.getElementById('today-list');
+  if (todayList.length === 0) {
+    tDiv.innerHTML = `<p class="text-sm text-slate-500 text-center py-6">No live sessions scheduled for today.</p>`;
+  } else {
+    tDiv.innerHTML = todayList.map(s => `
+      <div class="p-4 rounded-lg border border-slate-200 flex items-center justify-between">
+        <div>
+          <span class="text-xs font-mono font-bold text-blue-800">${esc(s.start_time.slice(0,5))} - ${esc(s.end_time.slice(0,5))} ${esc(s.timezone)}</span>
+          <h4 class="font-semibold text-slate-900">${esc(s.session_name)}</h4>
+          <p class="text-xs text-slate-500">${esc(s.session_no)}</p>
+        </div>
+        <span class="text-xs font-semibold px-3 py-1 rounded-full bg-blue-50 text-blue-800">${esc(s.confirmation_status)}</span>
+      </div>`).join('');
+  }
+}
+
+// Monday–Sunday of the current week, as YYYY-MM-DD strings.
+function currentWeekRange() {
+  const now = new Date();
+  const dow = (now.getDay() + 6) % 7; // Monday = 0
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dow);
+  return [localDateStr(monday), addDays(localDateStr(monday), 6)];
+}
+
+function renderMentorOccupancyTable() {
+  const selectedCourse = document.getElementById('filter-mentor-course').value;
+  const query = document.getElementById('search-mentor-input').value.trim().toLowerCase();
+  const [weekStart, weekEnd] = currentWeekRange();
+
+  const rows = allMentorsCache.filter(m => {
+    const { course, stream } = extractMentorCourseStream(m);
+    if (selectedCourse !== 'ALL' && course !== selectedCourse) return false;
+    if (query && !m.name.toLowerCase().includes(query) && !stream.toLowerCase().includes(query) && !course.toLowerCase().includes(query)) return false;
+    return true;
+  });
+
+  document.getElementById('mentor-count-badge').textContent = `${rows.length} separate stream entries`;
+
+  document.getElementById('mentors-tbody').innerHTML = rows.map(m => {
+    const { course, stream } = extractMentorCourseStream(m);
+    const live = s => s.confirmation_status !== 'Cancelled' && !s.is_tbc && Array.isArray(s.mentor_ids);
+
+    const rowSes = allSessionsCache.filter(s => live(s) && s.mentor_ids.includes(m.id));
+
+    const sameDoctorIds = new Set(
+      allMentorsCache.filter(x => x.name.trim().toLowerCase() === m.name.trim().toLowerCase()).map(x => x.id)
+    );
+    const weekSes = allSessionsCache.filter(s =>
+      live(s) && s.session_date >= weekStart && s.session_date <= weekEnd &&
+      s.mentor_ids.some(id => sameDoctorIds.has(id))
+    );
+    const weekHrs = weekSes.reduce((sum, s) => sum + sessionHours(s), 0);
+    const avail = Math.max(0, Number(m.weekly_max_hours || 15) - weekHrs);
+
+    return `
+      <tr class="hover:bg-slate-50">
+        <td class="py-3 px-4 font-mono text-xs text-slate-500">${esc(m.mentor_code || '-')}</td>
+        <td class="py-3 px-4 font-semibold text-slate-900">${esc(m.name)}</td>
+        <td class="py-3 px-4 text-xs font-bold text-blue-900">${esc(course)}</td>
+        <td class="py-3 px-4 text-xs font-medium text-slate-700">${esc(stream)}</td>
+        <td class="py-3 px-4 font-semibold">${rowSes.length}</td>
+        <td class="py-3 px-4">${weekHrs.toFixed(1)} hrs</td>
+        <td class="py-3 px-4 text-emerald-700 font-semibold">${avail.toFixed(1)} hrs</td>
+        <td class="py-3 px-4">
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${m.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-600'}">
+            ${m.is_active ? 'Active' : 'Inactive'}
+          </span>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+// ==================== CREATE NEW BATCH ====================
+function updateBatchPreview() {
+  const parts = [
+    document.getElementById('nb-course').value,
+    document.getElementById('nb-stream').value.replace(/\s+/g, '-'),
+    document.getElementById('nb-duration').value,
+    document.getElementById('nb-tag').value.trim().replace(/\s+/g, '-'),
+    document.getElementById('nb-month').value + document.getElementById('nb-year').value
+  ].filter(Boolean);
+  document.getElementById('batch-name-preview').textContent = parts.join('_');
+}
+
+document.getElementById('new-batch-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errBox = document.getElementById('batch-error');
+  errBox.classList.add('hidden');
+
+  // Coordinator ID and Team Lead ID are filled in by the database.
+  const { data, error } = await db.from('batches').insert([{
+    course_name: document.getElementById('nb-course').value,
+    stream_name: document.getElementById('nb-stream').value,
+    duration: document.getElementById('nb-duration').value,
+    intake_month: document.getElementById('nb-month').value,
+    intake_year: document.getElementById('nb-year').value,
+    batch_name: document.getElementById('batch-name-preview').textContent,
+    start_date: document.getElementById('nb-start').value || null,
+    end_date: document.getElementById('nb-end').value || null,
+    course_status: document.getElementById('nb-status').value
+  }]).select().single();
+
+  if (error) {
+    errBox.textContent = error.message;
+    errBox.classList.remove('hidden');
+    return;
+  }
+  openBatchWorkspace(data.id);
+});
+
+// ==================== BATCH WORKSPACE ====================
+async function openBatchWorkspace(batchId) {
+  showView('view-batch-workspace');
+  selectedMentorIds = [];
+  document.getElementById('clash-alert-box').classList.add('hidden');
+  document.getElementById('session-success-box').classList.add('hidden');
+  document.getElementById('ses-show-all-course').checked = false;
+
+  const [bRes, sRes, mRes] = await Promise.all([
+    db.from('batches').select('*').eq('id', batchId).single(),
+    db.from('live_sessions').select('*').eq('batch_id', batchId).order('sl_no', { ascending: true }),
+    db.from('mentors').select('*').order('name', { ascending: true })
+  ]);
+  if (bRes.error) {
+    if (await ensureSignedIn()) showView('view-home');
+    return;
+  }
+
+  activeBatch = bRes.data;
+  const sessions = sRes.data || [];
+  allMentorsCache = mRes.data || [];
+
+  document.getElementById('ws-batch-code').textContent = activeBatch.batch_code || 'BATCH';
+  document.getElementById('ws-course-name').textContent = activeBatch.course_name;
+  document.getElementById('ws-stream-name').textContent = activeBatch.stream_name;
+  document.getElementById('ws-batch-name').textContent = activeBatch.batch_name;
+  document.getElementById('ws-coord-id').textContent = activeBatch.coordinator_id || '-';
+  document.getElementById('ws-tl-id').textContent = activeBatch.team_lead_id || 'Not mapped';
+  document.getElementById('ws-total-sessions').textContent = sessions.length;
+  document.getElementById('ses-no').value = `Session ${sessions.length + 1}`;
+
+  refreshWorkspaceMentors();
+  renderSessionRows(sessions);
+}
+
+function getWorkspaceFilteredMentors() {
+  const showAllCourse = document.getElementById('ses-show-all-course').checked;
+  const exactTag = `${activeBatch.course_name} :: ${activeBatch.stream_name}`;
+  const activeMentors = allMentorsCache.filter(m => m.is_active);
+
+  if (!showAllCourse) {
+    return activeMentors.filter(m => Array.isArray(m.courses) && m.courses.includes(exactTag));
+  }
+  const seen = new Set();
+  return activeMentors.filter(m => {
+    if (!Array.isArray(m.courses) || !m.courses.includes(activeBatch.course_name)) return false;
+    if (seen.has(m.name)) return false;
+    seen.add(m.name);
+    return true;
+  });
+}
+
+function refreshWorkspaceMentors() {
+  const list = getWorkspaceFilteredMentors();
+  const showAll = document.getElementById('ses-show-all-course').checked;
+  document.getElementById('ws-mentor-filter-label').textContent = showAll
+    ? `All Mentors in ${activeBatch.course_name} (${list.length})`
+    : `Mentors for ${activeBatch.course_name} → ${activeBatch.stream_name} (${list.length} mapped)`;
+  renderMentorChips(list);
+}
+
+function renderMentorChips(mentorsList) {
+  const container = document.getElementById('ws-mentors-chips');
+  if (mentorsList.length === 0) {
+    container.innerHTML = `<span class="text-xs text-slate-500">No active mentors mapped specifically to <b>${esc(activeBatch.course_name)} (${esc(activeBatch.stream_name)})</b>. Tick "Show all streams in this course" or add a mentor.</span>`;
+    return;
+  }
+  container.innerHTML = mentorsList.map(m => {
+    const active = selectedMentorIds.includes(m.id);
+    return `
+      <button type="button" onclick="toggleMentorSelect('${esc(m.id)}')"
+        class="px-3 py-1.5 rounded-full text-xs font-medium border transition ${
+          active ? 'bg-blue-900 text-white border-blue-900' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+        }">${esc(m.name)}</button>`;
+  }).join('');
+}
+
+function toggleMentorSelect(id) {
+  if (selectedMentorIds.includes(id)) selectedMentorIds = selectedMentorIds.filter(x => x !== id);
+  else selectedMentorIds.push(id);
+  refreshWorkspaceMentors();
+}
+
+function toggleTbcState() {
+  const isTbc = document.getElementById('ses-tbc').checked;
+  const chips = document.getElementById('ws-mentors-chips');
+  chips.style.opacity = isTbc ? '0.4' : '1';
+  chips.style.pointerEvents = isTbc ? 'none' : 'auto';
+}
+
+// ==================== ADD SESSION + CLASH CHECK ====================
+document.getElementById('add-session-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const clashBox = document.getElementById('clash-alert-box');
+  const okBox = document.getElementById('session-success-box');
+  clashBox.classList.add('hidden');
+  okBox.classList.add('hidden');
+
+  const session_date = document.getElementById('ses-date').value;
+  const start_time = document.getElementById('ses-start').value;
+  const end_time = document.getElementById('ses-end').value;
+  const timezone = document.getElementById('ses-tz').value;
+  const is_tbc = document.getElementById('ses-tbc').checked;
+
+  if (!is_tbc && selectedMentorIds.length > 0) {
+    const selectedDoctors = selectedMentorIds
+      .map(id => allMentorsCache.find(x => x.id === id)?.name.trim().toLowerCase())
+      .filter(Boolean);
+    const [newStart, newEnd] = sessionUtcRange(session_date, start_time, end_time, timezone);
+
+    // Look one day either side, because a different timezone can shift a session across midnight.
+    const { data: nearby, error: nearErr } = await db
+      .from('live_sessions')
+      .select('*, batches(course_name, stream_name, batch_name)')
+      .gte('session_date', addDays(session_date, -1))
+      .lte('session_date', addDays(session_date, 1))
+      .neq('confirmation_status', 'Cancelled')
+      .eq('is_tbc', false);
+
+    if (nearErr) {
+      document.getElementById('clash-alert-msg').textContent = 'Could not check for clashes: ' + nearErr.message;
+      clashBox.classList.remove('hidden');
+      return;
+    }
+
+    for (const ex of (nearby || [])) {
+      const [exStart, exEnd] = sessionUtcRange(ex.session_date, ex.start_time, ex.end_time, ex.timezone);
+      if (!(newStart < exEnd && newEnd > exStart)) continue;
+
+      const clashed = [];
+      (Array.isArray(ex.mentor_ids) ? ex.mentor_ids : []).forEach(exId => {
+        const exM = allMentorsCache.find(x => x.id === exId);
+        if (exM && selectedDoctors.includes(exM.name.trim().toLowerCase()) && !clashed.includes(exM.name)) clashed.push(exM.name);
+      });
+
+      if (clashed.length > 0) {
+        document.getElementById('clash-alert-msg').textContent =
+          `${clashed.join(', ')} is already booked in ${ex.batches?.course_name} (${ex.batches?.stream_name} — ${ex.batches?.batch_name} | ${ex.session_no}) on ${ex.session_date} from ${ex.start_time.slice(0,5)} to ${ex.end_time.slice(0,5)} ${ex.timezone}.`;
+        clashBox.classList.remove('hidden');
+        return;
+      }
+    }
+  }
+
+  const { count } = await db.from('live_sessions').select('*', { count: 'exact', head: true }).eq('batch_id', activeBatch.id);
+  const monthName = MONTHS[Number(session_date.split('-')[1]) - 1] || 'January';
+
+  const { error } = await db.from('live_sessions').insert([{
+    batch_id: activeBatch.id,
+    sl_no: (count || 0) + 1,
+    session_date,
+    session_month: monthName,
+    start_time,
+    end_time,
+    timezone,
+    session_no: document.getElementById('ses-no').value,
+    session_name: document.getElementById('ses-name').value,
+    mentor_ids: is_tbc ? [] : selectedMentorIds,
+    is_tbc,
+    confirmation_status: document.getElementById('ses-status').value,
+    remarks: document.getElementById('ses-remarks').value
+  }]);
+
+  if (error) {
+    document.getElementById('clash-alert-msg').textContent = error.message;
+    clashBox.classList.remove('hidden');
+    return;
+  }
+
+  document.getElementById('ses-name').value = '';
+  document.getElementById('ses-remarks').value = '';
+  document.getElementById('ses-tbc').checked = false;
+  toggleTbcState();
+  await openBatchWorkspace(activeBatch.id);
+  document.getElementById('session-success-box').classList.remove('hidden');
+});
+
+function renderSessionRows(sessions) {
+  const tbody = document.getElementById('ws-sessions-tbody');
+  if (sessions.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-500">No sessions scheduled yet. Add your first session above.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = sessions.map(s => {
+    let mNames = 'Unassigned';
+    if (s.is_tbc) mNames = 'TBC';
+    else if (Array.isArray(s.mentor_ids) && s.mentor_ids.length > 0) {
+      mNames = s.mentor_ids.map(id => allMentorsCache.find(m => m.id === id)?.name || 'Doctor').join(', ');
+    }
+    return `
+      <tr class="hover:bg-slate-50">
+        <td class="py-3 px-4 font-mono text-xs">${esc(s.sl_no)}</td>
+        <td class="py-3 px-4 whitespace-nowrap">${esc(s.session_date)}</td>
+        <td class="py-3 px-4">${esc(s.session_month)}</td>
+        <td class="py-3 px-4 whitespace-nowrap font-mono text-xs">${esc(s.start_time.slice(0,5))} - ${esc(s.end_time.slice(0,5))} ${esc(s.timezone)}</td>
+        <td class="py-3 px-4 font-medium">${esc(s.session_no)}</td>
+        <td class="py-3 px-4">${esc(s.session_name)}</td>
+        <td class="py-3 px-4 font-medium text-blue-950">${esc(mNames)}</td>
+        <td class="py-3 px-4">
+          <select onchange="updateSessionStatus('${esc(s.id)}', this.value)" class="text-xs font-semibold px-2.5 py-1 rounded-full border ${
+            s.confirmation_status === 'Confirmed' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'
+          }">
+            ${STATUSES.map(st => `<option value="${esc(st)}" ${s.confirmation_status === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
+          </select>
+        </td>
+        <td class="py-3 px-4 text-xs text-slate-600">${esc(s.remarks || '-')}</td>
+      </tr>`;
+  }).join('');
+}
+
+async function updateSessionStatus(sessionId, newStatus) {
+  await db.from('live_sessions').update({ confirmation_status: newStatus }).eq('id', sessionId);
+  openBatchWorkspace(activeBatch.id);
+}
+
+// ==================== SUPERADMIN ====================
+function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+async function openUsersModal() {
+  openModal('modal-users');
+  const { data: users, error } = await db.rpc('admin_list_users');
+  const box = document.getElementById('users-list-container');
+  if (error) {
+    box.innerHTML = `<p class="p-3 text-sm text-red-700">${esc(error.message)}</p>`;
+    return;
+  }
+  box.innerHTML = (users || []).map(u => `
+    <div class="p-3 flex items-center justify-between gap-2 text-sm">
+      <div>
+        <p class="font-semibold">${esc(u.full_name)} <span class="text-xs font-mono text-blue-800">(${esc(u.user_id)})</span></p>
+        <p class="text-xs text-slate-500">Role: ${esc(u.role)} • Courses: ${Array.isArray(u.assigned_courses) && u.assigned_courses.length ? esc(u.assigned_courses.join(', ')) : 'All'}</p>
+      </div>
+      ${u.id !== currentUser.id ? `
+        <div class="flex gap-2 shrink-0">
+          <button onclick="resetUserPassword('${esc(u.id)}', '${esc(u.user_id)}')" class="px-3 py-1 rounded text-xs font-semibold bg-slate-50 text-slate-700 border border-slate-200">Reset Password</button>
+          <button onclick="toggleUserActive('${esc(u.id)}', ${u.is_active})" class="px-3 py-1 rounded text-xs font-semibold ${u.is_active ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">
+            ${u.is_active ? 'Deactivate' : 'Activate'}
+          </button>
+        </div>` : '<span class="text-xs text-slate-400">(you)</span>'}
+    </div>`).join('');
+}
+
+document.getElementById('create-user-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const st = document.getElementById('create-user-status');
+  const { data, error } = await db.rpc('admin_create_user', {
+    p_user_id: document.getElementById('nu-id').value.trim().toUpperCase(),
+    p_full_name: document.getElementById('nu-name').value.trim(),
+    p_role: document.getElementById('nu-role').value,
+    p_courses: document.getElementById('nu-courses').value.split(',').map(c => c.trim()).filter(Boolean),
+    p_password: document.getElementById('nu-pass').value
+  });
+  if (error || !data?.ok) {
+    st.className = 'text-xs font-semibold text-red-700';
+    st.textContent = data?.error || error?.message || 'Could not create user.';
+    return;
+  }
+  st.className = 'text-xs font-semibold text-emerald-700';
+  st.textContent = 'User created.';
+  e.target.reset();
+  openUsersModal();
+});
+
+async function toggleUserActive(id, current) {
+  const { error } = await db.rpc('admin_set_user_active', { p_id: id, p_active: !current });
+  if (error) alert(error.message);
+  openUsersModal();
+}
+
+async function resetUserPassword(id, userId) {
+  const pwd = prompt(`New password for ${userId} (min 8 characters):`);
+  if (!pwd) return;
+  const { data, error } = await db.rpc('admin_reset_password', { p_id: id, p_password: pwd });
+  alert(error || !data?.ok ? (data?.error || error?.message) : `Password reset for ${userId}.`);
+}
+
+document.getElementById('upload-mentors-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const statusEl = document.getElementById('upload-mentors-status');
+  statusEl.textContent = 'Saving separate entries...';
+  const lines = document.getElementById('bulk-mentors-text').value.split('\n').map(l => l.trim()).filter(Boolean);
+  const stamp = Date.now().toString().slice(-4);
+  const records = lines.map((line, i) => {
+    const [name, course, stream, contact] = line.split('|').map(s => s.trim());
+    const c = course || 'MRCOG';
+    const s = stream || c;
+    return {
+      mentor_code: `MNT-${stamp}-${i + 1}`,
+      name,
+      courses: [c, `${c} :: ${s}`],
+      specialty: `Course: ${c} | Stream: ${s}${contact ? ' | ' + contact : ''}`,
+      weekly_max_hours: 15,
+      is_active: true
+    };
+  }).filter(r => r.name);
+  const { error } = await db.from('mentors').insert(records);
+  if (error) {
+    statusEl.textContent = 'Error: ' + error.message;
+  } else {
+    statusEl.textContent = `Saved ${records.length} separate Course-Stream mentor rows!`;
+    document.getElementById('bulk-mentors-text').value = '';
+    loadHomeDashboard();
+  }
+});
