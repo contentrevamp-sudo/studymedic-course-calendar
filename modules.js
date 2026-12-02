@@ -60,6 +60,9 @@ function sessionShort(s, batch) {
   const topic = s.session_name || s.session_no || 'Session';
   return `${String(s.start_time).slice(0, 5)}–${String(s.end_time).slice(0, 5)} ${s.timezone} · ${topic}${b.batch_name ? ` (${b.batch_name})` : ''}`;
 }
+// A key date applies to one batch (batch_id set) or to every batch in its stream.
+const keyDateBatchName = k => k.batch_id ? (batchById(k.batch_id)?.batch_name || 'Batch') : '';
+const keyDateAppliesTo = (k, b) => k.batch_id ? k.batch_id === b.id : (k.course === b.course_name && k.stream === b.stream_name);
 const isLiveAssigned = s => s.confirmation_status !== 'Cancelled' && !s.is_tbc && Array.isArray(s.mentor_ids) && s.mentor_ids.length > 0;
 
 // Batch status from its dates (falls back to the status chosen when it was created).
@@ -168,7 +171,7 @@ function renderCalendar() {
     const shown = compact
       ? (list.length ? `<div class="flex flex-wrap gap-0.5">${list.slice(0, 6).map(it => `<span class="w-1.5 h-1.5 rounded-full ${dotColour(it)}"></span>`).join('')}</div>${list.length > 1 ? `<div class="text-[10px] text-slate-500 leading-none">${list.length}</div>` : ''}` : '')
       : list.slice(0, 3).map(it => it.kind === 'key'
-      ? `<div class="truncate rounded px-1.5 py-0.5 text-[11px] font-semibold bg-purple-100 text-purple-800" title="${esc(it.k.label)} — ${esc(it.k.course)} / ${esc(it.k.stream)}">📌 ${esc(it.k.label)} · ${esc(it.k.stream)}</div>`
+      ? `<div class="truncate rounded px-1.5 py-0.5 text-[11px] font-semibold bg-purple-100 text-purple-800" title="${esc(it.k.label)} — ${esc(it.k.course)} / ${esc(it.k.stream)}${it.k.batch_id ? ' — ' + esc(keyDateBatchName(it.k)) : ' — all batches'}">📌 ${esc(it.k.label)} · ${esc(it.k.batch_id ? keyDateBatchName(it.k) : it.k.stream)}</div>`
       : `<div class="truncate rounded px-1.5 py-0.5 text-[11px] ${sessionColour(it.s)}" title="${esc(it.s.session_name)} — ${esc(it.b.batch_name || '')} — Mentor: ${esc(it.mentors)}">${esc(String(it.s.start_time).slice(0, 5))}${it.s.timezone !== 'IST' ? ' ' + esc(it.s.timezone) : ''} ${esc(it.s.session_name || it.s.session_no || '')} · ${esc(it.b.batch_name || '')}</div>`).join('');
     const more = !compact && list.length > 3 ? `<div class="text-[11px] text-slate-500 px-1">+${list.length - 3} more</div>` : '';
     cells += `
@@ -186,7 +189,7 @@ function renderCalendar() {
       <h4 class="font-bold text-slate-900 mb-3">${esc(niceDate(sel))} — ${selList.length} item${selList.length === 1 ? '' : 's'}</h4>
       ${selList.length === 0 ? '<p class="text-sm text-slate-500">Nothing on this day.</p>' : `<div class="space-y-2">${selList.map(it => it.kind === 'key' ? `
         <div class="p-3 rounded-lg border border-purple-200 bg-purple-50 text-sm">
-          <b class="text-purple-900">📌 ${esc(it.k.label)}</b> — ${esc(it.k.course)} / ${esc(it.k.stream)}
+          <b class="text-purple-900">📌 ${esc(it.k.label)}</b> — ${esc(it.k.course)} / ${esc(it.k.stream)} · <b>${it.k.batch_id ? 'Batch: ' + esc(keyDateBatchName(it.k)) : 'All batches of this stream'}</b>
           ${it.k.end_date && it.k.end_date !== it.k.event_date ? `<span class="text-xs text-purple-800">(${esc(niceDate(it.k.event_date))} to ${esc(niceDate(it.k.end_date))})</span>` : ''}
           ${it.k.notes ? `<div class="text-xs text-slate-600 mt-1">${esc(it.k.notes)}</div>` : ''}
         </div>` : `
@@ -571,7 +574,7 @@ function exportMentorReport() {
 }
 
 // ==================== 3. STREAMS, OWNERS & KEY DATES ====================
-const strState = { search: '', kdCourse: '', kdStream: '', showPast: false, msg: '' };
+const strState = { search: '', kdCourse: '', kdStream: '', kdBatch: '', showPast: false, msg: '' };
 
 function ownerFor(course, stream) { return streamOwnersCache.find(o => o.course === course && o.stream === stream) || {}; }
 
@@ -608,6 +611,7 @@ function renderStreamsTab() {
     + (cur && !list.some(u => u.user_id === cur) ? `<option value="${esc(cur)}" selected>${esc(staffName(cur))}</option>` : '');
   const today = localDateStr();
   const nextKey = (c, s) => keyDatesCache.filter(k => k.course === c && k.stream === s && (k.end_date || k.event_date) >= today)[0];
+  const kdBatchOpt = b => `${b.batch_name} — ${batchStatus(b)}${b.start_date ? ', starts ' + niceDate(b.start_date) : ''}`;
 
   // People summary: every coordinator / team lead who owns a stream or a batch.
   const people = new Set();
@@ -626,6 +630,9 @@ function renderStreamsTab() {
   if (!strState.kdCourse && kdCourses.length) strState.kdCourse = kdCourses[0];
   const kdStreams = pairs.filter(p => p.course === strState.kdCourse).map(p => p.stream);
   if (!kdStreams.includes(strState.kdStream)) strState.kdStream = kdStreams[0] || '';
+  const kdBatches = allBatchesCache.filter(b => b.course_name === strState.kdCourse && b.stream_name === strState.kdStream)
+    .sort((a, b) => String(a.start_date || '').localeCompare(String(b.start_date || '')) || a.batch_name.localeCompare(b.batch_name));
+  if (strState.kdBatch && !kdBatches.some(b => b.id === strState.kdBatch)) strState.kdBatch = '';
   const canDeleteKd = k => manage || k.created_by === currentUser.user_id;
 
   box.innerHTML = `
@@ -688,7 +695,7 @@ function renderStreamsTab() {
                 <td class="py-2 px-3">${manage ? `<select ${data} onchange="saveStreamOwner(this.dataset.course, this.dataset.stream, 'team_lead_id', this.value)" class="rounded border border-slate-300 px-1.5 py-1 text-xs bg-white max-w-[200px]">${opt(tlOpts, o.team_lead_id)}</select>` : `<span class="text-xs">${esc(o.team_lead_id ? staffName(o.team_lead_id) : '—')}</span>`}</td>
                 <td class="py-2 px-3 font-semibold text-emerald-700">${c.Active}</td>
                 <td class="py-2 px-3 font-semibold text-blue-800">${c.Upcoming}</td>
-                <td class="py-2 px-3 text-xs">${nk ? `<span class="font-semibold text-purple-800">${esc(nk.label)}</span> ${esc(niceDate(nk.event_date))} <span class="text-slate-500">(${daysFromToday(nk.event_date) >= 0 ? 'in ' + daysFromToday(nk.event_date) + ' days' : 'ongoing'})</span>` : '<span class="text-slate-400">—</span>'}</td>
+                <td class="py-2 px-3 text-xs">${nk ? `<span class="font-semibold text-purple-800">${esc(nk.label)}</span>${nk.batch_id ? ` <span class="text-slate-500">(${esc(keyDateBatchName(nk))})</span>` : ''} ${esc(niceDate(nk.event_date))} <span class="text-slate-500">(${daysFromToday(nk.event_date) >= 0 ? 'in ' + daysFromToday(nk.event_date) + ' days' : 'ongoing'})</span>` : '<span class="text-slate-400">—</span>'}</td>
               </tr>`; }).join('')}
             </tbody>
           </table>
@@ -698,10 +705,10 @@ function renderStreamsTab() {
       <!-- Key dates -->
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="px-4 py-3 border-b border-slate-200 bg-slate-50">
-          <h3 class="font-bold text-slate-900">Key dates per stream</h3>
-          <p class="text-xs text-slate-500">Exam dates, registration windows, results and so on. They show on the Calendar and on each batch of that stream.</p>
+          <h3 class="font-bold text-slate-900">Key dates per batch</h3>
+          <p class="text-xs text-slate-500">Exam dates, registration windows, results and so on. Choose a batch so the dates show only on that batch, or <b>All batches of this stream</b> when a date applies to every batch. They also show on the Calendar.</p>
         </div>
-        <form id="kd-form" onsubmit="event.preventDefault(); saveKeyDate();" class="p-4 grid grid-cols-1 md:grid-cols-6 gap-3 border-b border-slate-200">
+        <form id="kd-form" onsubmit="event.preventDefault(); saveKeyDate();" class="p-4 grid grid-cols-1 md:grid-cols-4 gap-3 border-b border-slate-200">
           <div>
             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Course *</label>
             <select id="kd-course" onchange="strState.kdCourse=this.value; strState.kdStream=''; renderStreamsTab()" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white">
@@ -710,9 +717,17 @@ function renderStreamsTab() {
           </div>
           <div>
             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Stream *</label>
-            <select id="kd-stream" onchange="strState.kdStream=this.value" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white">
+            <select id="kd-stream" onchange="strState.kdStream=this.value; strState.kdBatch=''; renderStreamsTab()" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white">
               ${kdStreams.map(s => `<option value="${esc(s)}" ${s === strState.kdStream ? 'selected' : ''}>${esc(s)}</option>`).join('')}
             </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Batch *</label>
+            <select id="kd-batch" onchange="strState.kdBatch=this.value" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white">
+              <option value="" ${!strState.kdBatch ? 'selected' : ''}>All batches of this stream</option>
+              ${kdBatches.map(b => `<option value="${esc(b.id)}" ${b.id === strState.kdBatch ? 'selected' : ''}>${esc(kdBatchOpt(b))}</option>`).join('')}
+            </select>
+            ${kdBatches.length ? '' : '<p class="mt-1 text-[10px] text-slate-500">No batches in this stream yet.</p>'}
           </div>
           <div>
             <label class="block text-[11px] font-semibold text-slate-600 mb-1">What *</label>
@@ -733,7 +748,7 @@ function renderStreamsTab() {
             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Notes (optional)</label>
             <input id="kd-notes" maxlength="300" placeholder="e.g. UK centres only" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs" />
           </div>
-          <div class="md:col-span-6 flex justify-end">
+          <div class="md:col-span-4 flex justify-end">
             <button type="submit" ${kdCourses.length ? '' : 'disabled'} class="px-4 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 disabled:opacity-40 text-white text-xs font-semibold">+ Add key date</button>
           </div>
         </form>
@@ -744,11 +759,11 @@ function renderStreamsTab() {
         <div class="overflow-x-auto">
           <table class="w-full text-left text-sm">
             <thead><tr class="bg-slate-100 text-xs uppercase text-slate-700">
-              <th class="py-2.5 px-3">Date</th><th class="py-2.5 px-3">Days left</th><th class="py-2.5 px-3">Course</th><th class="py-2.5 px-3">Stream</th>
+              <th class="py-2.5 px-3">Date</th><th class="py-2.5 px-3">Days left</th><th class="py-2.5 px-3">Course</th><th class="py-2.5 px-3">Stream</th><th class="py-2.5 px-3">Batch</th>
               <th class="py-2.5 px-3">What</th><th class="py-2.5 px-3">Notes</th><th class="py-2.5 px-3">Added by</th><th class="py-2.5 px-3"></th>
             </tr></thead>
             <tbody class="divide-y divide-slate-200">
-              ${kdAll.length === 0 ? `<tr><td colspan="8" class="py-6 text-center text-slate-500">No key dates yet.</td></tr>` : kdAll.map(k => {
+              ${kdAll.length === 0 ? `<tr><td colspan="9" class="py-6 text-center text-slate-500">No key dates yet.</td></tr>` : kdAll.map(k => {
                 const dl = daysFromToday(k.event_date);
                 return `
               <tr>
@@ -756,6 +771,7 @@ function renderStreamsTab() {
                 <td class="py-2 px-3 text-xs font-semibold ${dl < 0 ? 'text-slate-400' : dl <= 30 ? 'text-red-700' : 'text-slate-700'}">${dl < 0 ? ((k.end_date || k.event_date) >= today ? 'Ongoing' : 'Past') : dl === 0 ? 'Today' : dl + ' days'}</td>
                 <td class="py-2 px-3 text-xs font-semibold text-blue-900">${esc(k.course)}</td>
                 <td class="py-2 px-3 text-xs">${esc(k.stream)}</td>
+                <td class="py-2 px-3 text-xs">${k.batch_id ? `<b>${esc(keyDateBatchName(k))}</b>` : '<span class="text-slate-500">All batches</span>'}</td>
                 <td class="py-2 px-3 text-xs font-semibold text-purple-800">${esc(k.label)}</td>
                 <td class="py-2 px-3 text-xs text-slate-600">${esc(k.notes || '')}</td>
                 <td class="py-2 px-3 text-[11px] text-slate-500">${esc(k.created_by ? staffName(k.created_by) : '')}</td>
@@ -784,6 +800,7 @@ async function saveKeyDate() {
   const row = {
     course: document.getElementById('kd-course').value,
     stream: document.getElementById('kd-stream').value,
+    batch_id: document.getElementById('kd-batch').value || null,
     label,
     event_date: document.getElementById('kd-date').value,
     end_date: document.getElementById('kd-end').value || null,
@@ -792,29 +809,46 @@ async function saveKeyDate() {
   if (!row.course || !row.stream || !row.label || !row.event_date) { strState.msg = 'Error: please fill course, stream, what and date.'; renderStreamsTab(); return; }
   if (row.end_date && row.end_date < row.event_date) { strState.msg = 'Error: the end date is before the start date.'; renderStreamsTab(); return; }
   const { error } = await db.from('stream_key_dates').insert([row]);
-  strState.msg = error ? `Error: ${error.message}` : `Added ${row.label} for ${row.course} / ${row.stream} on ${niceDate(row.event_date)}.`;
+  const target = row.batch_id ? `batch ${batchById(row.batch_id)?.batch_name || ''}` : `all batches of ${row.course} / ${row.stream}`;
+  strState.msg = error ? `Error: ${error.message}` : `Added ${row.label} on ${niceDate(row.event_date)}${row.end_date ? ' to ' + niceDate(row.end_date) : ''} for ${target}.`;
+  if (!error) { ['kd-date', 'kd-end', 'kd-notes', 'kd-other'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; }); }
   await loadExtraData();
   renderStreamsTab();
 }
 
 async function deleteKeyDate(id) {
   const k = keyDatesCache.find(x => x.id === id);
-  if (!k || !confirm(`Remove "${k.label}" (${niceDate(k.event_date)}) for ${k.course} / ${k.stream}?`)) return;
+  if (!k || !confirm(`Remove "${k.label}" (${niceDate(k.event_date)}) for ${k.batch_id ? 'batch ' + keyDateBatchName(k) : k.course + ' / ' + k.stream + ' (all batches)'}?`)) return;
   const { error } = await db.from('stream_key_dates').delete().eq('id', id);
   strState.msg = error ? `Error: ${error.message}` : `Removed ${k.label} for ${k.stream}.`;
   await loadExtraData();
   renderStreamsTab();
 }
 
-// Upcoming key dates for the open batch's stream, shown in the batch header.
+// Upcoming key dates for the open batch (its own dates + its stream's shared dates), in the batch header.
 async function renderBatchKeyDates() {
   const box = document.getElementById('ws-key-dates');
   if (!box || !activeBatch) return;
   if (!keyDatesCache.length) await loadExtraData();
   const today = localDateStr();
-  const list = keyDatesCache.filter(k => k.course === activeBatch.course_name && k.stream === activeBatch.stream_name && (k.end_date || k.event_date) >= today).slice(0, 4);
+  const list = keyDatesCache.filter(k => keyDateAppliesTo(k, activeBatch) && (k.end_date || k.event_date) >= today).slice(0, 5);
   box.innerHTML = list.map(k => {
     const dl = daysFromToday(k.event_date);
-    return `<span class="text-xs font-semibold px-2.5 py-1 rounded bg-purple-500/20 text-purple-100">📌 ${esc(k.label)}: ${esc(niceDate(k.event_date))} ${dl > 0 ? `(${dl} days)` : dl === 0 ? '(today)' : '(ongoing)'}</span>`;
-  }).join('');
+    return `<span class="text-xs font-semibold px-2.5 py-1 rounded bg-purple-500/20 text-purple-100" title="${k.batch_id ? 'This batch only' : 'All batches of this stream'}">📌 ${esc(k.label)}: ${esc(niceDate(k.event_date))} ${dl > 0 ? `(${dl} days)` : dl === 0 ? '(today)' : '(ongoing)'}</span>`;
+  }).join('') + `<button type="button" onclick="addKeyDateForBatch()" class="text-xs font-semibold px-2.5 py-1 rounded border border-purple-300/50 text-purple-100 hover:bg-purple-500/30">＋ Add key date</button>`;
+}
+
+// Jump to the key-date form with this batch already chosen.
+function addKeyDateForBatch() {
+  if (!activeBatch) return;
+  strState.kdCourse = activeBatch.course_name;
+  strState.kdStream = activeBatch.stream_name;
+  strState.kdBatch = activeBatch.id;
+  strState.msg = '';
+  showView('view-home');
+  switchHomeTab('streams');
+  setTimeout(() => {
+    const f = document.getElementById('kd-form');
+    if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); document.getElementById('kd-date')?.focus(); }
+  }, 150);
 }
