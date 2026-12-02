@@ -43,7 +43,8 @@ function openMobileMenu() {
   const user = document.getElementById('header-user-info');
   document.getElementById('mobile-menu-user').textContent = user ? user.textContent : '';
   const admin = typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'SuperAdmin';
-  document.getElementById('msheet-admin-mentors').classList.toggle('hidden', !admin);
+  const manager = admin || (typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'TeamLead');
+  document.getElementById('msheet-admin-mentors').classList.toggle('hidden', !manager);
   document.getElementById('msheet-admin-users').classList.toggle('hidden', !admin);
   document.getElementById('msheet-activity').classList.toggle('hidden', !admin);
   updateInstallOptions();

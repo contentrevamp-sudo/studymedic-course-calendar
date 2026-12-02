@@ -365,8 +365,11 @@ function enterApp() {
   document.getElementById('app-shell').classList.remove('hidden');
   document.getElementById('header-user-info').textContent =
     `Logged in as ${currentUser.full_name} (${currentUser.user_id} • ${currentUser.role})`;
-  if (currentUser.role === 'SuperAdmin') {
+  if (['SuperAdmin', 'TeamLead'].includes(currentUser.role)) {
     document.getElementById('btn-admin-mentors').classList.remove('hidden');
+    document.getElementById('btn-tab-add-mentor').classList.remove('hidden');
+  }
+  if (currentUser.role === 'SuperAdmin') {
     document.getElementById('btn-admin-users').classList.remove('hidden');
     document.getElementById('tab-btn-activity').classList.remove('hidden');
   }
@@ -553,16 +556,24 @@ function currentWeekRange() {
 function renderMentorOccupancyTable() {
   const selectedCourse = document.getElementById('filter-mentor-course').value;
   const query = document.getElementById('search-mentor-input').value.trim().toLowerCase();
+  const statusFilter = (document.getElementById('filter-mentor-status') || {}).value || 'current';
   const [weekStart, weekEnd] = currentWeekRange();
+  const manage = ['SuperAdmin', 'TeamLead'].includes(currentUser?.role);
 
   const rows = allMentorsCache.filter(m => {
     const { course, stream } = extractMentorCourseStream(m);
+    const removed = m.status === 'Not eligible';
+    if (statusFilter === 'current' && removed) return false;
+    if (statusFilter === 'active' && !m.is_active) return false;
+    if (statusFilter === 'inactive' && (m.is_active || removed)) return false;
+    if (statusFilter === 'removed' && !removed) return false;
     if (selectedCourse !== 'ALL' && course !== selectedCourse) return false;
-    if (query && !m.name.toLowerCase().includes(query) && !stream.toLowerCase().includes(query) && !course.toLowerCase().includes(query)) return false;
+    if (query && ![m.name, stream, course, m.mentor_code, m.email, m.designation].some(v => String(v || '').toLowerCase().includes(query))) return false;
     return true;
   });
 
-  document.getElementById('mentor-count-badge').textContent = `${rows.length} separate stream entries`;
+  const doctors = new Set(rows.map(m => m.mentor_code)).size;
+  document.getElementById('mentor-count-badge').textContent = `${doctors} mentor${doctors === 1 ? '' : 's'} · ${rows.length} stream entr${rows.length === 1 ? 'y' : 'ies'}`;
 
   document.getElementById('mentors-tbody').innerHTML = rows.map(m => {
     const { course, stream } = extractMentorCourseStream(m);
@@ -583,16 +594,17 @@ function renderMentorOccupancyTable() {
     return `
       <tr class="hover:bg-slate-50">
         <td class="py-3 px-4 font-mono text-xs text-slate-500">${esc(m.mentor_code || '-')}</td>
-        <td class="py-3 px-4 font-semibold text-slate-900">${esc(m.name)}</td>
+        <td class="py-3 px-4"><div class="font-semibold text-slate-900">${esc(m.name)}</div>${m.designation ? `<div class="text-[11px] text-slate-500">${esc(m.designation)}</div>` : ''}</td>
         <td class="py-3 px-4 text-xs font-bold text-blue-900">${esc(course)}</td>
         <td class="py-3 px-4 text-xs font-medium text-slate-700">${esc(stream)}</td>
         <td class="py-3 px-4 font-semibold">${rowSes.length}</td>
         <td class="py-3 px-4">${weekHrs.toFixed(1)} hrs</td>
         <td class="py-3 px-4 text-emerald-700 font-semibold">${avail.toFixed(1)} hrs</td>
         <td class="py-3 px-4">
-          <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${m.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-600'}">
-            ${m.is_active ? 'Active' : 'Inactive'}
-          </span>
+          ${typeof mentorStatusChip === 'function' ? mentorStatusChip(m.status || (m.is_active ? 'Active' : 'Inactive')) : esc(m.status || '')}
+        </td>
+        <td class="py-3 px-4">
+          <button type="button" onclick="openMentorProfile('${esc(m.mentor_code)}')" class="px-3 py-1.5 ${manage ? 'bg-blue-900 hover:bg-blue-800 text-white' : 'border border-slate-300 text-slate-700 hover:bg-slate-50'} text-xs font-semibold rounded-lg whitespace-nowrap">${manage ? 'Manage' : 'View'}</button>
         </td>
       </tr>`;
   }).join('');
@@ -1037,31 +1049,3 @@ async function resetUserPassword(id, userId) {
   alert(error || !data?.ok ? (data?.error || error?.message) : `Password reset for ${userId}.`);
 }
 
-document.getElementById('upload-mentors-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const statusEl = document.getElementById('upload-mentors-status');
-  statusEl.textContent = 'Saving separate entries...';
-  const lines = document.getElementById('bulk-mentors-text').value.split('\n').map(l => l.trim()).filter(Boolean);
-  const stamp = Date.now().toString().slice(-4);
-  const records = lines.map((line, i) => {
-    const [name, course, stream, contact] = line.split('|').map(s => s.trim());
-    const c = course || 'MRCOG';
-    const s = stream || c;
-    return {
-      mentor_code: `MNT-${stamp}-${i + 1}`,
-      name,
-      courses: [c, `${c} :: ${s}`],
-      specialty: `Course: ${c} | Stream: ${s}${contact ? ' | ' + contact : ''}`,
-      weekly_max_hours: 15,
-      is_active: true
-    };
-  }).filter(r => r.name);
-  const { error } = await db.from('mentors').insert(records);
-  if (error) {
-    statusEl.textContent = 'Error: ' + error.message;
-  } else {
-    statusEl.textContent = `Saved ${records.length} separate Course-Stream mentor rows!`;
-    document.getElementById('bulk-mentors-text').value = '';
-    loadHomeDashboard();
-  }
-});

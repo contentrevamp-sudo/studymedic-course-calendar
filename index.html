@@ -66,8 +66,8 @@
         <button type="button" onclick="openMobileMenu()" aria-label="Open menu" class="md:hidden shrink-0 w-10 h-10 rounded-lg bg-blue-900 border border-blue-700 flex items-center justify-center text-xl">☰</button>
 
         <div class="hidden md:flex flex-wrap items-center gap-2.5">
-          <button id="btn-admin-mentors" onclick="openModal('modal-upload-mentors')" class="hidden px-3.5 py-2 bg-blue-900 hover:bg-blue-800 border border-blue-700 rounded-lg text-xs font-semibold">
-            + Add Mentor (Stream-Wise)
+          <button id="btn-admin-mentors" onclick="openNewMentor()" class="hidden px-3.5 py-2 bg-blue-900 hover:bg-blue-800 border border-blue-700 rounded-lg text-xs font-semibold">
+            + Add Mentor
           </button>
           <button id="btn-admin-users" onclick="openUsersModal()" class="hidden px-3.5 py-2 bg-blue-900 hover:bg-blue-800 border border-blue-700 rounded-lg text-xs font-semibold">
             Manage Users
@@ -173,9 +173,18 @@
             <select id="filter-mentor-course" onchange="renderMentorOccupancyTable()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs bg-white">
               <option value="ALL">All Courses</option>
             </select>
-            <input type="text" id="search-mentor-input" oninput="renderMentorOccupancyTable()" placeholder="Search mentor or stream..." class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs w-56" />
+            <select id="filter-mentor-status" onchange="renderMentorOccupancyTable()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs bg-white">
+              <option value="current">All statuses</option>
+              <option value="active">Active only</option>
+              <option value="inactive">Not active (resigned, on leave…)</option>
+              <option value="removed">Removed streams (not eligible)</option>
+            </select>
+            <input type="text" id="search-mentor-input" oninput="renderMentorOccupancyTable()" placeholder="Search mentor, code, email or stream..." class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs w-56" />
           </div>
-          <span id="mentor-count-badge" class="text-xs font-semibold text-slate-600">0 entries</span>
+          <div class="flex items-center gap-3">
+            <span id="mentor-count-badge" class="text-xs font-semibold text-slate-600">0 entries</span>
+            <button id="btn-tab-add-mentor" type="button" onclick="openNewMentor()" class="hidden px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg">+ Add New Mentor</button>
+          </div>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-sm">
@@ -189,6 +198,7 @@
                 <th class="py-3 px-4">Hrs This Week (All Streams)</th>
                 <th class="py-3 px-4">Available Hrs This Week</th>
                 <th class="py-3 px-4">Status</th>
+                <th class="py-3 px-4">Profile</th>
               </tr>
             </thead>
             <tbody id="mentors-tbody" class="divide-y divide-slate-200"></tbody>
@@ -514,7 +524,7 @@
       <button type="button" onclick="closeMobileMenu(); openNewBatchView()" class="msheet-btn text-emerald-700 font-bold">＋ Create New Batch</button>
       <button type="button" onclick="mobileGo('mentors')" class="msheet-btn">👩‍⚕️ Mentor Occupancy &amp; Availability</button>
       <button type="button" onclick="mobileGo('streams')" class="msheet-btn">🧭 Streams, Owners &amp; Key Dates</button>
-      <button type="button" id="msheet-admin-mentors" onclick="closeMobileMenu(); openModal('modal-upload-mentors')" class="hidden msheet-btn">＋ Add Mentor (Stream-Wise)</button>
+      <button type="button" id="msheet-admin-mentors" onclick="closeMobileMenu(); openNewMentor()" class="hidden msheet-btn">＋ Add Mentor</button>
       <button type="button" id="msheet-admin-users" onclick="closeMobileMenu(); openUsersModal()" class="hidden msheet-btn">👥 Manage Users</button>
       <button type="button" id="msheet-activity" onclick="mobileGo('activity')" class="hidden msheet-btn">📜 Activity Log</button>
       <button type="button" onclick="closeMobileMenu(); openModal('modal-password')" class="msheet-btn">🔑 Change Password</button>
@@ -553,23 +563,9 @@
   </div>
 
   <!-- Add Stream-Wise Mentor Modal -->
-  <div id="modal-upload-mentors" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-xl max-w-xl w-full p-6 space-y-4">
-      <div class="flex items-center justify-between border-b pb-3">
-        <h2 class="text-lg font-bold text-slate-900">Add Mentor (Separate Course + Stream Entry)</h2>
-        <button onclick="closeModal('modal-upload-mentors')" class="text-slate-500 font-bold">✕</button>
-      </div>
-      <p class="text-xs text-slate-600">
-        Paste one entry per line in format: <code class="bg-slate-100 px-1.5 py-0.5 rounded">Doctor Name | Course | Stream | Email / Phone</code>
-      </p>
-      <form id="upload-mentors-form" class="space-y-3">
-        <textarea id="bulk-mentors-text" rows="5" required placeholder="Dr. Sabina | EBCOG | EFOG-EBCOG PART-2 OSCE | sabina@studymedic.com&#10;Dr. Sabina | MRCOG | MRCOG PART-3 | sabina@studymedic.com" class="w-full rounded-lg border border-slate-300 p-3 text-xs font-mono"></textarea>
-        <p id="upload-mentors-status" class="text-xs font-semibold text-blue-800"></p>
-        <button type="submit" class="w-full py-2.5 bg-blue-900 text-white text-sm font-semibold rounded-lg hover:bg-blue-800">
-          Save Separate Mentor-Stream Entries
-        </button>
-      </form>
-    </div>
+  <!-- Mentor profile / Add mentor (filled by mentors-admin.js) -->
+  <div id="modal-mentor" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-3 md:p-4 z-50" onclick="if (event.target === this) closeMentorModal()">
+    <div id="mentor-modal-body" class="bg-white rounded-xl max-w-3xl w-full p-4 md:p-6 max-h-[92vh] overflow-y-auto space-y-4"></div>
   </div>
 
   <!-- Change Password Modal -->
@@ -592,6 +588,7 @@
   <!-- ==================== JAVASCRIPT LOGIC ==================== -->
   <script src="app.js"></script>
   <script src="modules.js"></script>
+  <script src="mentors-admin.js"></script>
   <script src="mobile.js"></script>
 </body>
 </html>
