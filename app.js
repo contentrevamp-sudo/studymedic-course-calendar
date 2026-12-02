@@ -21,6 +21,8 @@ let activeBatch = null;
 let allMentorsCache = [];
 let allSessionsCache = [];
 let selectedMentorIds = [];
+let batchSessionsCache = [];   // sessions of the batch that is open
+let editingSessionId = null;   // set while an existing session is being edited
 
 // ==================== HELPERS ====================
 // Escape text before putting it into HTML so names/remarks can't inject code.
@@ -600,6 +602,7 @@ document.getElementById('new-batch-form').addEventListener('submit', async (e) =
 async function openBatchWorkspace(batchId) {
   showView('view-batch-workspace');
   selectedMentorIds = [];
+  setSessionFormMode(null);
   document.getElementById('clash-alert-box').classList.add('hidden');
   document.getElementById('session-success-box').classList.add('hidden');
   document.getElementById('ses-show-all-course').checked = false;
@@ -616,6 +619,7 @@ async function openBatchWorkspace(batchId) {
 
   activeBatch = bRes.data;
   const sessions = sRes.data || [];
+  batchSessionsCache = sessions;
   allMentorsCache = mRes.data || [];
 
   document.getElementById('ws-batch-code').textContent = activeBatch.batch_code || 'BATCH';
@@ -650,6 +654,12 @@ function getWorkspaceFilteredMentors() {
 
 function refreshWorkspaceMentors() {
   const list = getWorkspaceFilteredMentors();
+  selectedMentorIds.forEach(id => {
+    if (!list.some(m => m.id === id)) {
+      const m = allMentorsCache.find(x => x.id === id);
+      if (m) list.unshift(m);
+    }
+  });
   const showAll = document.getElementById('ses-show-all-course').checked;
   document.getElementById('ws-mentor-filter-label').textContent = showAll
     ? `All Mentors in ${activeBatch.course_name} (${list.length})`
@@ -684,6 +694,67 @@ function toggleTbcState() {
   const chips = document.getElementById('ws-mentors-chips');
   chips.style.opacity = isTbc ? '0.4' : '1';
   chips.style.pointerEvents = isTbc ? 'none' : 'auto';
+}
+
+// ==================== EDIT / RESCHEDULE A SESSION ====================
+// mode: null = adding a new session; otherwise the session being edited.
+function setSessionFormMode(session) {
+  editingSessionId = session ? session.id : null;
+  const title = document.getElementById('ses-form-title');
+  const btn = document.getElementById('ses-submit-btn');
+  const cancel = document.getElementById('ses-cancel-edit');
+  const card = document.getElementById('ses-form-card');
+  if (session) {
+    title.textContent = `Editing ${session.session_no || 'session'}${session.session_name ? ' — ' + session.session_name : ''}`;
+    btn.textContent = 'Save Changes';
+    cancel.classList.remove('hidden');
+    card.classList.add('ring-2', 'ring-amber-400');
+  } else {
+    title.textContent = 'Schedule Live Session (Stream-Filtered Mentors & Cross-Stream Clash Blocker)';
+    btn.textContent = 'Add Session to Schedule';
+    cancel.classList.add('hidden');
+    card.classList.remove('ring-2', 'ring-amber-400');
+  }
+  renderSessionRows(batchSessionsCache);
+}
+
+function startEditSession(id) {
+  const s = batchSessionsCache.find(x => x.id === id);
+  if (!s) return;
+  document.getElementById('clash-alert-box').classList.add('hidden');
+  document.getElementById('session-success-box').classList.add('hidden');
+  document.getElementById('ses-date').value = s.session_date;
+  document.getElementById('ses-start').value = String(s.start_time).slice(0, 5);
+  document.getElementById('ses-end').value = String(s.end_time).slice(0, 5);
+  document.getElementById('ses-tz').value = s.timezone || 'IST';
+  document.getElementById('ses-no').value = s.session_no || '';
+  document.getElementById('ses-name').value = s.session_name || '';
+  document.getElementById('ses-status').value = s.confirmation_status;
+  document.getElementById('ses-remarks').value = s.remarks || '';
+  document.getElementById('ses-tbc').checked = !!s.is_tbc;
+  selectedMentorIds = s.is_tbc ? [] : [...(s.mentor_ids || [])];
+  toggleTbcState();
+  setSessionFormMode(s);
+  refreshWorkspaceMentors();
+  document.getElementById('ses-form-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function cancelEditSession() {
+  selectedMentorIds = [];
+  document.getElementById('ses-name').value = '';
+  document.getElementById('ses-remarks').value = '';
+  document.getElementById('ses-tbc').checked = false;
+  document.getElementById('ses-status').value = 'To be confirmed';
+  document.getElementById('ses-no').value = `Session ${batchSessionsCache.length + 1}`;
+  document.getElementById('clash-alert-box').classList.add('hidden');
+  toggleTbcState();
+  setSessionFormMode(null);
+  refreshWorkspaceMentors();
+}
+
+function fmtSlot(date, start, end, tz) {
+  const [y, m, d] = String(date).split('-');
+  return `${d}-${MONTHS[Number(m) - 1].slice(0, 3)}-${y} ${String(start).slice(0, 5)}–${String(end).slice(0, 5)} ${tz}`;
 }
 
 // ==================== ADD SESSION + CLASH CHECK ====================
@@ -722,6 +793,7 @@ document.getElementById('add-session-form').addEventListener('submit', async (e)
     }
 
     for (const ex of (nearby || [])) {
+      if (ex.id === editingSessionId) continue;
       const [exStart, exEnd] = sessionUtcRange(ex.session_date, ex.start_time, ex.end_time, ex.timezone);
       if (!(newStart < exEnd && newEnd > exStart)) continue;
 
@@ -740,12 +812,8 @@ document.getElementById('add-session-form').addEventListener('submit', async (e)
     }
   }
 
-  const { count } = await db.from('live_sessions').select('*', { count: 'exact', head: true }).eq('batch_id', activeBatch.id);
   const monthName = MONTHS[Number(session_date.split('-')[1]) - 1] || 'January';
-
-  const { error } = await db.from('live_sessions').insert([{
-    batch_id: activeBatch.id,
-    sl_no: (count || 0) + 1,
+  const fields = {
     session_date,
     session_month: monthName,
     start_time,
@@ -757,7 +825,32 @@ document.getElementById('add-session-form').addEventListener('submit', async (e)
     is_tbc,
     confirmation_status: document.getElementById('ses-status').value,
     remarks: document.getElementById('ses-remarks').value
-  }]);
+  };
+
+  let error;
+  let message;
+  if (editingSessionId) {
+    const old = batchSessionsCache.find(x => x.id === editingSessionId);
+    const oldSlot = old ? fmtSlot(old.session_date, old.start_time, old.end_time, old.timezone) : '';
+    const newSlot = fmtSlot(session_date, start_time, end_time, timezone);
+    const notes = [];
+    if (old && oldSlot !== newSlot) notes.push(`Rescheduled from ${oldSlot}`);
+    if (old) {
+      const names = ids => (ids || []).map(id => allMentorsCache.find(m => m.id === id)?.name || 'Doctor').join(', ') || 'TBC';
+      const before = old.is_tbc ? 'TBC' : names(old.mentor_ids);
+      const after = is_tbc ? 'TBC' : names(selectedMentorIds);
+      if (before !== after) notes.push(`Mentor changed from ${before}`);
+    }
+    // Keep a short history in Remarks, unless the note is already there.
+    const extra = notes.filter(n => !fields.remarks.includes(n));
+    if (extra.length) fields.remarks = [fields.remarks.trim(), ...extra].filter(Boolean).join(' | ');
+    ({ error } = await db.from('live_sessions').update(fields).eq('id', editingSessionId));
+    message = notes.length ? `Session updated. ${notes.join('. ')}.` : 'Session updated.';
+  } else {
+    const { count } = await db.from('live_sessions').select('*', { count: 'exact', head: true }).eq('batch_id', activeBatch.id);
+    ({ error } = await db.from('live_sessions').insert([{ batch_id: activeBatch.id, sl_no: (count || 0) + 1, ...fields }]));
+    message = 'Live session added successfully.';
+  }
 
   if (error) {
     document.getElementById('clash-alert-msg').textContent = error.message;
@@ -770,13 +863,15 @@ document.getElementById('add-session-form').addEventListener('submit', async (e)
   document.getElementById('ses-tbc').checked = false;
   toggleTbcState();
   await openBatchWorkspace(activeBatch.id);
-  document.getElementById('session-success-box').classList.remove('hidden');
+  const ok = document.getElementById('session-success-box');
+  ok.textContent = message;
+  ok.classList.remove('hidden');
 });
 
 function renderSessionRows(sessions) {
   const tbody = document.getElementById('ws-sessions-tbody');
   if (sessions.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-500">No sessions scheduled yet. Add your first session above.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-slate-500">No sessions scheduled yet. Add your first session above.</td></tr>`;
     return;
   }
   tbody.innerHTML = sessions.map(s => {
@@ -786,7 +881,7 @@ function renderSessionRows(sessions) {
       mNames = s.mentor_ids.map(id => allMentorsCache.find(m => m.id === id)?.name || 'Doctor').join(', ');
     }
     return `
-      <tr class="hover:bg-slate-50">
+      <tr class="${s.id === editingSessionId ? 'bg-amber-50' : 'hover:bg-slate-50'}">
         <td class="py-3 px-4 font-mono text-xs">${esc(s.sl_no)}</td>
         <td class="py-3 px-4 whitespace-nowrap">${esc(s.session_date)}</td>
         <td class="py-3 px-4">${esc(s.session_month)}</td>
@@ -802,6 +897,11 @@ function renderSessionRows(sessions) {
           </select>
         </td>
         <td class="py-3 px-4 text-xs text-slate-600">${esc(s.remarks || '-')}</td>
+        <td class="py-3 px-4 text-right">
+          <button type="button" onclick="startEditSession('${esc(s.id)}')" class="px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-semibold">
+            ${s.id === editingSessionId ? 'Editing…' : 'Edit'}
+          </button>
+        </td>
       </tr>`;
   }).join('');
 }
