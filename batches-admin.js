@@ -123,7 +123,7 @@ function renderEditBatch() {
       <label class="${lbl}">Exam / intake month<select id="be-month" onchange="beSet('month', this.value)" class="${sel}">${beOptions(withCurrent(BATCH_MONTHS, f.month), f.month, '—')}</select></label>
       <label class="${lbl}">Year<select id="be-year" onchange="beSet('year', this.value)" class="${sel}">${beOptions(beYears(f.year), f.year, '—')}</select></label>
     </div>
-    <p class="text-[11px] text-slate-500 -mt-1">Missing a course, stream or duration? Add it from <b>Create New Batch</b> (“+ Add new…”), then come back here.</p>
+    <p class="text-[11px] text-slate-500 -mt-1">Missing a course, stream or duration, or one is spelled wrong? <button type="button" onclick="openCatalogManager()" class="font-semibold text-blue-800 hover:underline">✎ Edit the lists</button></p>
 
     <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
       <label class="${lbl}">Batch name *<input id="be-name" value="${esc(f.name)}" onchange="beSet('name', this.value)" class="${sel} font-mono text-xs"></label>
