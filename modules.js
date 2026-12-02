@@ -30,6 +30,7 @@ function renderExtraTab(tab) {
   if (tab === 'calendar') renderCalendar();
   else if (tab === 'report') renderMentorReport();
   else if (tab === 'streams') renderStreamsTab();
+  else if (tab === 'activity') renderActivityTab();
 }
 
 // ==================== SHARED HELPERS ====================
@@ -824,7 +825,7 @@ async function openBatchKeyDates(batchId) {
 }
 
 function refreshKeyDateViews() {
-  if (!document.getElementById('view-batch-workspace').classList.contains('hidden')) renderBatchKeyDates();
+  if (!document.getElementById('view-batch-workspace').classList.contains('hidden')) { renderBatchKeyDates(); renderBatchHistory(); }
   if (typeof activeHomeTab !== 'undefined' && activeHomeTab === 'streams') renderStreamsTab();
 }
 
@@ -904,3 +905,212 @@ async function renderBatchKeyDates() {
     </form>`;
 }
 
+
+// ==================== 4. ACTIVITY LOG (SuperAdmin only) ====================
+// The database writes every entry itself; this screen only reads them.
+const ACT_PAGE = 100;
+const ACT_ENTITIES = ['Batch', 'Session', 'Key date', 'Mentor', 'Stream owner', 'Course list', 'Duration list', 'User', 'Sign-in'];
+const ACT_ACTIONS = ['Created', 'Updated', 'Deleted', 'Signed in', 'Sign-in failed', 'Signed out'];
+const isAdmin = () => currentUser && currentUser.role === 'SuperAdmin';
+const actState = { from: null, to: null, user: '', entity: '', action: '', q: '', rows: [], more: false, loading: false, open: new Set(), msg: '' };
+
+function actDefaultRange() {
+  if (actState.from) return;
+  const today = localDateStr(new Date());
+  actState.to = today;
+  actState.from = addDays(today, -30);
+}
+
+function actWhen(ts) {
+  const d = new Date(ts);
+  const p = n => String(n).padStart(2, '0');
+  return `${p(d.getDate())}-${MONTHS[d.getMonth()].slice(0, 3)}-${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function actBadge(action) {
+  const c = {
+    'Created': 'bg-emerald-100 text-emerald-800', 'Updated': 'bg-blue-100 text-blue-800', 'Deleted': 'bg-red-100 text-red-800',
+    'Signed in': 'bg-slate-100 text-slate-700', 'Signed out': 'bg-slate-100 text-slate-700', 'Sign-in failed': 'bg-amber-100 text-amber-800'
+  }[action] || 'bg-slate-100 text-slate-700';
+  return `<span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${c}">${esc(action)}</span>`;
+}
+
+function actValue(key, v) {
+  if (v === null || v === undefined || v === '') return '—';
+  if (key === 'mentor_ids' && Array.isArray(v)) {
+    if (!v.length) return 'none';
+    return v.map(id => (allMentorsCache.find(m => m.id === id) || {}).name || 'removed mentor').join(', ');
+  }
+  if (key === 'batch_id') { const b = batchById(v); return b ? (b.batch_code || b.batch_name) : v; }
+  if (Array.isArray(v)) return v.join(', ') || 'none';
+  if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+  if (typeof v === 'object') return JSON.stringify(v);
+  return String(v);
+}
+
+function actChangesHtml(ch) {
+  if (!ch || typeof ch !== 'object' || !Object.keys(ch).length) return '<p class="text-xs text-slate-500">No further details.</p>';
+  const keys = Object.keys(ch).filter(k => !['id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'password_hash'].includes(k));
+  const isDiff = keys.every(k => ch[k] && typeof ch[k] === 'object' && !Array.isArray(ch[k]) && ('from' in ch[k] || 'to' in ch[k]));
+  const label = k => k.replace(/_/g, ' ');
+  if (isDiff) {
+    return keys.map(k => `
+      <div class="act-chg flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs py-1 border-t border-slate-100 first:border-t-0">
+        <span class="font-semibold text-slate-600 min-w-[7rem]">${esc(label(k))}</span>
+        <span class="text-red-700 line-through decoration-red-300">${esc(actValue(k, ch[k].from))}</span>
+        <span class="text-slate-400">→</span>
+        <span class="text-emerald-800">${esc(actValue(k, ch[k].to))}</span></div>`).join('');
+  }
+  return `<p class="text-[11px] text-slate-500 mb-1">Record as it was:</p>${keys.map(k => `
+    <div class="act-chg flex flex-wrap items-baseline gap-x-2 text-xs py-1 border-t border-slate-100">
+      <span class="font-semibold text-slate-600 min-w-[7rem]">${esc(label(k))}</span>
+      <span class="text-slate-800">${esc(actValue(k, ch[k]))}</span></div>`).join('')}`;
+}
+
+function actQuery() {
+  let q = db.from('activity_log').select('*').order('at', { ascending: false }).order('id', { ascending: false });
+  if (actState.from) q = q.gte('at', new Date(actState.from + 'T00:00:00').toISOString());
+  if (actState.to) q = q.lt('at', new Date(addDays(actState.to, 1) + 'T00:00:00').toISOString());
+  if (actState.user) q = q.eq('user_id', actState.user);
+  if (actState.entity) q = q.eq('entity', actState.entity);
+  if (actState.action) q = q.eq('action', actState.action);
+  const s = actState.q.trim().replace(/[%_,()]/g, ' ');
+  if (s) q = q.ilike('summary', `%${s}%`);
+  return q;
+}
+
+async function actLoad(append) {
+  if (actState.loading) return;
+  actState.loading = true;
+  actState.msg = '';
+  const offset = append ? actState.rows.length : 0;
+  if (!append) { actState.rows = []; actState.open.clear(); }
+  renderActivityTab(true);
+  const { data, error } = await actQuery().range(offset, offset + ACT_PAGE - 1);
+  actState.loading = false;
+  if (error) { actState.msg = 'Error: could not load the activity log. ' + error.message; return renderActivityTab(true); }
+  actState.rows = actState.rows.concat(data || []);
+  actState.more = (data || []).length === ACT_PAGE;
+  renderActivityTab(true);
+}
+
+function actSet(field, value) { actState[field] = value; actLoad(false); }
+let __actSearchTimer = null;
+function actSearch(value) { actState.q = value; clearTimeout(__actSearchTimer); __actSearchTimer = setTimeout(() => actLoad(false), 400); }
+function actClear() { Object.assign(actState, { from: null, to: null, user: '', entity: '', action: '', q: '' }); actDefaultRange(); actLoad(false); }
+function actToggle(id) {
+  actState.open.has(id) ? actState.open.delete(id) : actState.open.add(id);
+  if (!document.getElementById('view-batch-workspace').classList.contains('hidden')) drawBatchHistory();
+  else renderActivityTab(true);
+}
+
+function actRowHtml(r, withBatch) {
+  const b = r.batch_id ? batchById(r.batch_id) : null;
+  const open = actState.open.has(r.id);
+  return `
+    <tr class="border-b border-slate-100 align-top">
+      <td class="px-3 py-2 whitespace-nowrap text-xs text-slate-600">${esc(actWhen(r.at))}</td>
+      <td class="px-3 py-2"><div class="font-semibold text-slate-800">${esc(r.user_name || '-')}</div>
+        <div class="text-[11px] text-slate-500">${esc(r.user_id || '')}${r.user_role ? ' • ' + esc(r.user_role) : ''}</div></td>
+      <td class="px-3 py-2">${actBadge(r.action)}</td>
+      <td class="px-3 py-2 text-xs text-slate-600 whitespace-nowrap">${esc(r.entity)}</td>
+      <td class="px-3 py-2"><div class="text-slate-800">${esc(r.summary)}</div>
+        ${r.changes && r.action !== 'Created' ? `<button type="button" onclick="actToggle(${r.id})" class="mt-1 text-[11px] font-semibold text-blue-800 hover:underline">${open ? 'Hide details' : 'Show details'}</button>` : ''}
+        ${open ? `<div class="mt-2 bg-slate-50 rounded-lg p-2">${actChangesHtml(r.changes)}</div>` : ''}</td>
+      ${withBatch ? `<td class="px-3 py-2">${b ? `<button type="button" onclick="openBatchWorkspace('${esc(b.id)}')" class="px-2 py-1 bg-blue-900 hover:bg-blue-800 text-white text-[11px] font-semibold rounded-lg whitespace-nowrap">Open ${esc(b.batch_code || 'batch')}</button>` : (r.batch_id ? '<span class="text-[11px] text-slate-400">deleted</span>' : '-')}</td>` : ''}
+    </tr>`;
+}
+
+function renderActivityTab(keep) {
+  const box = document.getElementById('home-tab-activity');
+  if (!box) return;
+  if (!isAdmin()) { box.innerHTML = '<div class="bg-white rounded-xl border border-slate-200 p-6 text-sm text-slate-600">Only SuperAdmins can see the activity log.</div>'; return; }
+  actDefaultRange();
+  if (!keep) return actLoad(false);
+  const users = [...new Map(staffCache.map(u => [u.user_id, u])).values()].sort((a, b) => String(a.full_name).localeCompare(String(b.full_name)));
+  const opt = (v, label, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(label)}</option>`;
+  const input = 'border border-slate-300 rounded-lg px-2 py-1.5 text-sm bg-white';
+  box.innerHTML = `
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 md:p-6 space-y-4">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-800">Activity Log</h2>
+          <p class="text-xs text-slate-500">Every change and sign-in, recorded automatically by the database. Entries cannot be edited or deleted. Passwords are never recorded.</p>
+        </div>
+        <button type="button" onclick="exportActivityLog()" class="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg">⬇ Download CSV</button>
+      </div>
+      <div class="grid grid-cols-2 md:grid-cols-6 gap-2 items-end">
+        <label class="text-[11px] font-semibold text-slate-600">From<input type="date" value="${esc(actState.from || '')}" onchange="actSet('from', this.value || null)" class="${input} w-full mt-1"></label>
+        <label class="text-[11px] font-semibold text-slate-600">To<input type="date" value="${esc(actState.to || '')}" onchange="actSet('to', this.value || null)" class="${input} w-full mt-1"></label>
+        <label class="text-[11px] font-semibold text-slate-600">Who<select onchange="actSet('user', this.value)" class="${input} w-full mt-1">
+          ${opt('', 'Everyone', actState.user)}${users.map(u => opt(u.user_id, `${u.full_name} (${u.user_id})`, actState.user)).join('')}${opt('SYSTEM', 'System / database', actState.user)}</select></label>
+        <label class="text-[11px] font-semibold text-slate-600">Area<select onchange="actSet('entity', this.value)" class="${input} w-full mt-1">
+          ${opt('', 'All areas', actState.entity)}${ACT_ENTITIES.map(e => opt(e, e, actState.entity)).join('')}</select></label>
+        <label class="text-[11px] font-semibold text-slate-600">Action<select onchange="actSet('action', this.value)" class="${input} w-full mt-1">
+          ${opt('', 'All actions', actState.action)}${ACT_ACTIONS.map(a => opt(a, a, actState.action)).join('')}</select></label>
+        <label class="text-[11px] font-semibold text-slate-600">Search<input type="search" value="${esc(actState.q)}" oninput="actSearch(this.value)" placeholder="batch ID, topic, mentor…" class="${input} w-full mt-1"></label>
+      </div>
+      <div class="flex items-center justify-between text-xs text-slate-500">
+        <span>${actState.loading ? 'Loading…' : `${actState.rows.length}${actState.more ? '+' : ''} entr${actState.rows.length === 1 ? 'y' : 'ies'}`}</span>
+        <button type="button" onclick="actClear()" class="text-blue-800 font-semibold hover:underline">Reset filters</button>
+      </div>
+      ${actState.msg ? `<p class="text-sm text-red-700">${esc(actState.msg)}</p>` : ''}
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead><tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b border-slate-200">
+            <th class="px-3 py-2">When</th><th class="px-3 py-2">Who</th><th class="px-3 py-2">Action</th><th class="px-3 py-2">Area</th><th class="px-3 py-2">What happened</th><th class="px-3 py-2">Batch</th>
+          </tr></thead>
+          <tbody>${actState.rows.length ? actState.rows.map(r => actRowHtml(r, true)).join('')
+            : `<tr><td colspan="6" class="px-3 py-8 text-center text-slate-500">${actState.loading ? 'Loading…' : 'No activity for these filters.'}</td></tr>`}</tbody>
+        </table>
+      </div>
+      ${actState.more ? `<div class="text-center"><button type="button" onclick="actLoad(true)" ${actState.loading ? 'disabled' : ''} class="px-4 py-2 border border-slate-300 rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-50">Load more</button></div>` : ''}
+    </div>`;
+}
+
+async function exportActivityLog() {
+  const { data, error } = await actQuery().range(0, 4999);
+  if (error) return alert('Could not download the activity log: ' + error.message);
+  const rows = [['When', 'User ID', 'Name', 'Role', 'Action', 'Area', 'Batch', 'What happened', 'Details']];
+  (data || []).forEach(r => {
+    const b = r.batch_id ? batchById(r.batch_id) : null;
+    const details = r.changes ? Object.entries(r.changes).filter(([k]) => !['id', 'created_at', 'created_by'].includes(k)).map(([k, v]) =>
+      v && typeof v === 'object' && !Array.isArray(v) && ('from' in v || 'to' in v)
+        ? `${k}: ${actValue(k, v.from)} -> ${actValue(k, v.to)}` : `${k}: ${actValue(k, v)}`).join('; ') : '';
+    rows.push([actWhen(r.at), r.user_id, r.user_name, r.user_role || '', r.action, r.entity, b ? (b.batch_code || b.batch_name) : (r.batch_id ? 'deleted batch' : ''), r.summary, details]);
+  });
+  downloadCsv(`activity-log_${actState.from || 'all'}_to_${actState.to || 'now'}.csv`, rows);
+  if ((data || []).length === 5000) alert('The download holds the latest 5,000 entries. Narrow the dates to get older ones.');
+}
+
+// ---------- History box on the batch page ----------
+const histState = { batchId: null, rows: [], showAll: false };
+async function renderBatchHistory() {
+  const card = document.getElementById('ws-history-card');
+  if (!card) return;
+  if (!isAdmin() || !activeBatch) { card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  if (histState.batchId !== activeBatch.id) { histState.batchId = activeBatch.id; histState.showAll = false; }
+  const { data, error } = await db.from('activity_log').select('*').eq('batch_id', activeBatch.id)
+    .order('at', { ascending: false }).order('id', { ascending: false }).limit(200);
+  histState.rows = data || [];
+  drawBatchHistory(error);
+}
+function drawBatchHistory(error) {
+  const card = document.getElementById('ws-history-card');
+  const rows = histState.showAll ? histState.rows : histState.rows.slice(0, 10);
+  card.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div><h3 class="text-base font-bold text-slate-800">History</h3>
+        <p class="text-xs text-slate-500">Changes to this batch, its sessions and key dates. Visible to SuperAdmins only.</p></div>
+    </div>
+    ${error ? `<p class="text-sm text-red-700">Could not load the history: ${esc(error.message)}</p>` : ''}
+    ${histState.rows.length ? `
+      <div class="overflow-x-auto"><table class="w-full text-left border-collapse text-sm">
+        <thead><tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b border-slate-200">
+          <th class="px-3 py-2">When</th><th class="px-3 py-2">Who</th><th class="px-3 py-2">Action</th><th class="px-3 py-2">Area</th><th class="px-3 py-2">What happened</th>
+        </tr></thead>
+        <tbody>${rows.map(r => actRowHtml(r, false)).join('')}</tbody></table></div>
+      ${histState.rows.length > 10 ? `<div class="text-center mt-2"><button type="button" onclick="histState.showAll = !histState.showAll; drawBatchHistory()" class="text-xs font-semibold text-blue-800 hover:underline">${histState.showAll ? 'Show fewer' : `Show all ${histState.rows.length}`}</button></div>` : ''}`
+      : (error ? '' : '<p class="text-sm text-slate-500">No changes recorded yet. Changes made from now on will appear here.</p>')}`;
+}

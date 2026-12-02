@@ -368,6 +368,7 @@ function enterApp() {
   if (currentUser.role === 'SuperAdmin') {
     document.getElementById('btn-admin-mentors').classList.remove('hidden');
     document.getElementById('btn-admin-users').classList.remove('hidden');
+    document.getElementById('tab-btn-activity').classList.remove('hidden');
   }
   showView('view-home');
   loadCatalog().then(() => populateCourseDropdowns());
@@ -379,7 +380,7 @@ function showView(viewId) {
   if (viewId === 'view-home') loadHomeDashboard();
 }
 
-const HOME_TABS = ['batches', 'mentors', 'today', 'calendar', 'report', 'streams'];
+const HOME_TABS = ['batches', 'mentors', 'today', 'calendar', 'report', 'streams', 'activity'];
 let activeHomeTab = 'batches';
 
 function switchHomeTab(tab) {
@@ -695,6 +696,7 @@ async function openBatchWorkspace(batchId) {
   refreshWorkspaceMentors();
   renderSessionRows(sessions);
   if (typeof renderBatchKeyDates === 'function') renderBatchKeyDates();
+  if (typeof renderBatchHistory === 'function') renderBatchHistory();
 }
 
 function getWorkspaceFilteredMentors() {

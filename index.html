@@ -140,6 +140,9 @@
         <button onclick="switchHomeTab('streams')" id="tab-btn-streams" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
           Streams, Owners &amp; Key Dates
         </button>
+        <button onclick="switchHomeTab('activity')" id="tab-btn-activity" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+          Activity Log
+        </button>
       </div>
 
       <!-- Tab 1: Batches Table -->
@@ -206,6 +209,9 @@
 
       <!-- Tab 6: Streams, Owners & Key Dates (filled by modules.js) -->
       <div id="home-tab-streams" class="hidden"></div>
+
+      <!-- Tab 7: Activity Log — SuperAdmin only (filled by modules.js) -->
+      <div id="home-tab-activity" class="hidden"></div>
     </main>
 
     <!-- VIEW B: CREATE NEW BATCH PAGE -->
@@ -367,6 +373,7 @@
 
       <!-- Key dates for this batch (filled by modules.js) -->
       <div id="ws-kd-card" class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 md:p-6 scroll-mt-4"></div>
+      <div id="ws-history-card" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm p-4 md:p-6 scroll-mt-4"></div>
 
       <!-- Schedule New Session Form -->
       <div id="ses-form-card" class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 scroll-mt-4">
@@ -509,6 +516,7 @@
       <button type="button" onclick="mobileGo('streams')" class="msheet-btn">🧭 Streams, Owners &amp; Key Dates</button>
       <button type="button" id="msheet-admin-mentors" onclick="closeMobileMenu(); openModal('modal-upload-mentors')" class="hidden msheet-btn">＋ Add Mentor (Stream-Wise)</button>
       <button type="button" id="msheet-admin-users" onclick="closeMobileMenu(); openUsersModal()" class="hidden msheet-btn">👥 Manage Users</button>
+      <button type="button" id="msheet-activity" onclick="mobileGo('activity')" class="hidden msheet-btn">📜 Activity Log</button>
       <button type="button" onclick="closeMobileMenu(); openModal('modal-password')" class="msheet-btn">🔑 Change Password</button>
       <button type="button" id="msheet-install" onclick="installApp()" class="hidden msheet-btn text-blue-800 font-semibold">📲 Install app on this phone</button>
       <div id="msheet-ios-hint" class="hidden text-xs text-slate-600 bg-slate-50 rounded-lg p-3">To install on iPhone: tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>.</div>
