@@ -61,7 +61,9 @@ function sessionShort(s, batch) {
   return `${String(s.start_time).slice(0, 5)}–${String(s.end_time).slice(0, 5)} ${s.timezone} · ${topic}${b.batch_name ? ` (${b.batch_name})` : ''}`;
 }
 // A key date applies to one batch (batch_id set) or to every batch in its stream.
-const keyDateBatchName = k => k.batch_id ? (batchById(k.batch_id)?.batch_name || 'Batch') : '';
+// Key dates show the short Batch ID (e.g. SM-B-1002); the full batch name appears on hover.
+const keyDateBatchName = k => { if (!k.batch_id) return ''; const b = batchById(k.batch_id); return b ? (b.batch_code || b.batch_name) : 'Batch'; };
+const keyDateBatchFull = k => { const b = k.batch_id ? batchById(k.batch_id) : null; return b ? `${b.batch_code || ''} — ${b.batch_name}` : ''; };
 const keyDateAppliesTo = (k, b) => k.batch_id ? k.batch_id === b.id : (k.course === b.course_name && k.stream === b.stream_name);
 const isLiveAssigned = s => s.confirmation_status !== 'Cancelled' && !s.is_tbc && Array.isArray(s.mentor_ids) && s.mentor_ids.length > 0;
 
@@ -171,7 +173,7 @@ function renderCalendar() {
     const shown = compact
       ? (list.length ? `<div class="flex flex-wrap gap-0.5">${list.slice(0, 6).map(it => `<span class="w-1.5 h-1.5 rounded-full ${dotColour(it)}"></span>`).join('')}</div>${list.length > 1 ? `<div class="text-[10px] text-slate-500 leading-none">${list.length}</div>` : ''}` : '')
       : list.slice(0, 3).map(it => it.kind === 'key'
-      ? `<div class="truncate rounded px-1.5 py-0.5 text-[11px] font-semibold bg-purple-100 text-purple-800" title="${esc(it.k.label)} — ${esc(it.k.course)} / ${esc(it.k.stream)}${it.k.batch_id ? ' — ' + esc(keyDateBatchName(it.k)) : ' — all batches'}">📌 ${esc(it.k.label)} · ${esc(it.k.batch_id ? keyDateBatchName(it.k) : it.k.stream)}</div>`
+      ? `<div class="truncate rounded px-1.5 py-0.5 text-[11px] font-semibold bg-purple-100 text-purple-800" title="${esc(it.k.label)} — ${esc(it.k.course)} / ${esc(it.k.stream)}${it.k.batch_id ? ' — ' + esc(keyDateBatchFull(it.k)) : ' — all batches'}">📌 ${esc(it.k.label)} · ${esc(it.k.batch_id ? keyDateBatchName(it.k) : it.k.stream)}</div>`
       : `<div class="truncate rounded px-1.5 py-0.5 text-[11px] ${sessionColour(it.s)}" title="${esc(it.s.session_name)} — ${esc(it.b.batch_name || '')} — Mentor: ${esc(it.mentors)}">${esc(String(it.s.start_time).slice(0, 5))}${it.s.timezone !== 'IST' ? ' ' + esc(it.s.timezone) : ''} ${esc(it.s.session_name || it.s.session_no || '')} · ${esc(it.b.batch_name || '')}</div>`).join('');
     const more = !compact && list.length > 3 ? `<div class="text-[11px] text-slate-500 px-1">+${list.length - 3} more</div>` : '';
     cells += `
@@ -189,7 +191,7 @@ function renderCalendar() {
       <h4 class="font-bold text-slate-900 mb-3">${esc(niceDate(sel))} — ${selList.length} item${selList.length === 1 ? '' : 's'}</h4>
       ${selList.length === 0 ? '<p class="text-sm text-slate-500">Nothing on this day.</p>' : `<div class="space-y-2">${selList.map(it => it.kind === 'key' ? `
         <div class="p-3 rounded-lg border border-purple-200 bg-purple-50 text-sm">
-          <b class="text-purple-900">📌 ${esc(it.k.label)}</b> — ${esc(it.k.course)} / ${esc(it.k.stream)} · <b>${it.k.batch_id ? 'Batch: ' + esc(keyDateBatchName(it.k)) : 'All batches of this stream'}</b>
+          <b class="text-purple-900">📌 ${esc(it.k.label)}</b> — ${esc(it.k.course)} / ${esc(it.k.stream)} · <b>${it.k.batch_id ? `Batch ID: <span title="${esc(keyDateBatchFull(it.k))}">${esc(keyDateBatchName(it.k))}</span>` : 'All batches of this stream'}</b>
           ${it.k.end_date && it.k.end_date !== it.k.event_date ? `<span class="text-xs text-purple-800">(${esc(niceDate(it.k.event_date))} to ${esc(niceDate(it.k.end_date))})</span>` : ''}
           ${it.k.notes ? `<div class="text-xs text-slate-600 mt-1">${esc(it.k.notes)}</div>` : ''}
         </div>` : `
@@ -611,7 +613,7 @@ function renderStreamsTab() {
     + (cur && !list.some(u => u.user_id === cur) ? `<option value="${esc(cur)}" selected>${esc(staffName(cur))}</option>` : '');
   const today = localDateStr();
   const nextKey = (c, s) => keyDatesCache.filter(k => k.course === c && k.stream === s && (k.end_date || k.event_date) >= today)[0];
-  const kdBatchOpt = b => `${b.batch_name} — ${batchStatus(b)}${b.start_date ? ', starts ' + niceDate(b.start_date) : ''}`;
+  const kdBatchOpt = b => `${b.batch_code || b.batch_name} — ${batchStatus(b)}${b.start_date ? ', starts ' + niceDate(b.start_date) : ''}`;
 
   // People summary: every coordinator / team lead who owns a stream or a batch.
   const people = new Set();
@@ -695,7 +697,7 @@ function renderStreamsTab() {
                 <td class="py-2 px-3">${manage ? `<select ${data} onchange="saveStreamOwner(this.dataset.course, this.dataset.stream, 'team_lead_id', this.value)" class="rounded border border-slate-300 px-1.5 py-1 text-xs bg-white max-w-[200px]">${opt(tlOpts, o.team_lead_id)}</select>` : `<span class="text-xs">${esc(o.team_lead_id ? staffName(o.team_lead_id) : '—')}</span>`}</td>
                 <td class="py-2 px-3 font-semibold text-emerald-700">${c.Active}</td>
                 <td class="py-2 px-3 font-semibold text-blue-800">${c.Upcoming}</td>
-                <td class="py-2 px-3 text-xs">${nk ? `<span class="font-semibold text-purple-800">${esc(nk.label)}</span>${nk.batch_id ? ` <span class="text-slate-500">(${esc(keyDateBatchName(nk))})</span>` : ''} ${esc(niceDate(nk.event_date))} <span class="text-slate-500">(${daysFromToday(nk.event_date) >= 0 ? 'in ' + daysFromToday(nk.event_date) + ' days' : 'ongoing'})</span>` : '<span class="text-slate-400">—</span>'}</td>
+                <td class="py-2 px-3 text-xs">${nk ? `<span class="font-semibold text-purple-800">${esc(nk.label)}</span>${nk.batch_id ? ` <span class="text-slate-500 font-mono" title="${esc(keyDateBatchFull(nk))}">(${esc(keyDateBatchName(nk))})</span>` : ''} ${esc(niceDate(nk.event_date))} <span class="text-slate-500">(${daysFromToday(nk.event_date) >= 0 ? 'in ' + daysFromToday(nk.event_date) + ' days' : 'ongoing'})</span>` : '<span class="text-slate-400">—</span>'}</td>
               </tr>`; }).join('')}
             </tbody>
           </table>
@@ -722,10 +724,10 @@ function renderStreamsTab() {
             </select>
           </div>
           <div>
-            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Batch *</label>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Batch ID *</label>
             <select id="kd-batch" onchange="strState.kdBatch=this.value" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white">
               <option value="" ${!strState.kdBatch ? 'selected' : ''}>All batches of this stream</option>
-              ${kdBatches.map(b => `<option value="${esc(b.id)}" ${b.id === strState.kdBatch ? 'selected' : ''}>${esc(kdBatchOpt(b))}</option>`).join('')}
+              ${kdBatches.map(b => `<option value="${esc(b.id)}" title="${esc(b.batch_name)}" ${b.id === strState.kdBatch ? 'selected' : ''}>${esc(kdBatchOpt(b))}</option>`).join('')}
             </select>
             ${kdBatches.length ? '' : '<p class="mt-1 text-[10px] text-slate-500">No batches in this stream yet.</p>'}
           </div>
@@ -759,7 +761,7 @@ function renderStreamsTab() {
         <div class="overflow-x-auto">
           <table class="w-full text-left text-sm">
             <thead><tr class="bg-slate-100 text-xs uppercase text-slate-700">
-              <th class="py-2.5 px-3">Date</th><th class="py-2.5 px-3">Days left</th><th class="py-2.5 px-3">Course</th><th class="py-2.5 px-3">Stream</th><th class="py-2.5 px-3">Batch</th>
+              <th class="py-2.5 px-3">Date</th><th class="py-2.5 px-3">Days left</th><th class="py-2.5 px-3">Course</th><th class="py-2.5 px-3">Stream</th><th class="py-2.5 px-3">Batch ID</th>
               <th class="py-2.5 px-3">What</th><th class="py-2.5 px-3">Notes</th><th class="py-2.5 px-3">Added by</th><th class="py-2.5 px-3"></th>
             </tr></thead>
             <tbody class="divide-y divide-slate-200">
@@ -771,7 +773,7 @@ function renderStreamsTab() {
                 <td class="py-2 px-3 text-xs font-semibold ${dl < 0 ? 'text-slate-400' : dl <= 30 ? 'text-red-700' : 'text-slate-700'}">${dl < 0 ? ((k.end_date || k.event_date) >= today ? 'Ongoing' : 'Past') : dl === 0 ? 'Today' : dl + ' days'}</td>
                 <td class="py-2 px-3 text-xs font-semibold text-blue-900">${esc(k.course)}</td>
                 <td class="py-2 px-3 text-xs">${esc(k.stream)}</td>
-                <td class="py-2 px-3 text-xs">${k.batch_id ? `<b>${esc(keyDateBatchName(k))}</b>` : '<span class="text-slate-500">All batches</span>'}</td>
+                <td class="py-2 px-3 text-xs">${k.batch_id ? `<b class="font-mono text-blue-900" title="${esc(keyDateBatchFull(k))}">${esc(keyDateBatchName(k))}</b>` : '<span class="text-slate-500">All batches</span>'}</td>
                 <td class="py-2 px-3 text-xs font-semibold text-purple-800">${esc(k.label)}</td>
                 <td class="py-2 px-3 text-xs text-slate-600">${esc(k.notes || '')}</td>
                 <td class="py-2 px-3 text-[11px] text-slate-500">${esc(k.created_by ? staffName(k.created_by) : '')}</td>
@@ -809,7 +811,7 @@ async function saveKeyDate() {
   if (!row.course || !row.stream || !row.label || !row.event_date) { strState.msg = 'Error: please fill course, stream, what and date.'; renderStreamsTab(); return; }
   if (row.end_date && row.end_date < row.event_date) { strState.msg = 'Error: the end date is before the start date.'; renderStreamsTab(); return; }
   const { error } = await db.from('stream_key_dates').insert([row]);
-  const target = row.batch_id ? `batch ${batchById(row.batch_id)?.batch_name || ''}` : `all batches of ${row.course} / ${row.stream}`;
+  const target = row.batch_id ? `batch ${batchById(row.batch_id)?.batch_code || batchById(row.batch_id)?.batch_name || ''}` : `all batches of ${row.course} / ${row.stream}`;
   strState.msg = error ? `Error: ${error.message}` : `Added ${row.label} on ${niceDate(row.event_date)}${row.end_date ? ' to ' + niceDate(row.end_date) : ''} for ${target}.`;
   if (!error) { ['kd-date', 'kd-end', 'kd-notes', 'kd-other'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; }); }
   await loadExtraData();
