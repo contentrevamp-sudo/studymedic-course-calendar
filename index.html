@@ -2,7 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#172554" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SM Calendar" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/mobile.css" />
   <title>StudyMEDIC Course Calendar & Mentor Scheduler</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -47,14 +56,16 @@
   <!-- ==================== 2. MAIN APPLICATION SHELL ==================== -->
   <div id="app-shell" class="hidden min-h-screen flex flex-col">
     <!-- Top Navbar -->
-    <header class="bg-blue-950 text-white px-6 py-4 shadow-sm">
-      <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 class="text-lg font-bold tracking-tight">StudyMEDIC Course Calendar & Scheduler</h1>
-          <p class="text-xs text-blue-200" id="header-user-info">Logged in</p>
+    <header class="app-header bg-blue-950 text-white px-4 md:px-6 py-3 md:py-4 shadow-sm sticky top-0 md:static z-40">
+      <div class="max-w-7xl mx-auto flex flex-row items-center justify-between gap-3 md:gap-4">
+        <div class="min-w-0">
+          <h1 class="text-base md:text-lg font-bold tracking-tight truncate"><span class="md:hidden">StudyMEDIC Calendar</span><span class="hidden md:inline">StudyMEDIC Course Calendar & Scheduler</span></h1>
+          <p class="text-[11px] md:text-xs text-blue-200 truncate" id="header-user-info">Logged in</p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
+        <button type="button" onclick="openMobileMenu()" aria-label="Open menu" class="md:hidden shrink-0 w-10 h-10 rounded-lg bg-blue-900 border border-blue-700 flex items-center justify-center text-xl">☰</button>
+
+        <div class="hidden md:flex flex-wrap items-center gap-2.5">
           <button id="btn-admin-mentors" onclick="openModal('modal-upload-mentors')" class="hidden px-3.5 py-2 bg-blue-900 hover:bg-blue-800 border border-blue-700 rounded-lg text-xs font-semibold">
             + Add Mentor (Stream-Wise)
           </button>
@@ -75,33 +86,34 @@
     </header>
 
     <!-- VIEW A: ROLE-BASED HOME DASHBOARD -->
-    <main id="view-home" class="max-w-7xl w-full mx-auto p-6 space-y-6">
+    <main id="view-home" class="max-w-7xl w-full mx-auto p-3 md:p-6 space-y-4 md:space-y-6">
+      <h2 id="mobile-tab-title" class="md:hidden text-lg font-bold text-slate-900 px-1">Course Batches</h2>
       <!-- 4 KPI Cards -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+      <div id="kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 md:!mt-0">
+        <div class="bg-white p-3.5 md:p-5 rounded-xl border border-slate-200 shadow-sm">
           <span class="text-xs font-semibold uppercase text-slate-500">Running Sessions</span>
-          <p id="kpi-running" class="text-3xl font-bold text-slate-900 mt-2">0</p>
+          <p id="kpi-running" class="text-2xl md:text-3xl font-bold text-slate-900 mt-2">0</p>
           <p class="text-xs text-slate-500 mt-1">Total active scheduled classes</p>
         </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <div class="bg-white p-3.5 md:p-5 rounded-xl border border-slate-200 shadow-sm">
           <span class="text-xs font-semibold uppercase text-slate-500">Assigned Sessions</span>
-          <p id="kpi-assigned" class="text-3xl font-bold text-slate-900 mt-2">0</p>
+          <p id="kpi-assigned" class="text-2xl md:text-3xl font-bold text-slate-900 mt-2">0</p>
           <p class="text-xs text-slate-500 mt-1">Mentors allocated</p>
         </div>
-        <div class="bg-white p-5 rounded-xl border border-blue-200 shadow-sm bg-blue-50/40">
+        <div class="bg-white p-3.5 md:p-5 rounded-xl border border-blue-200 shadow-sm bg-blue-50/40">
           <span class="text-xs font-semibold uppercase text-blue-800">Today's Sessions</span>
-          <p id="kpi-today" class="text-3xl font-bold text-blue-950 mt-2">0</p>
+          <p id="kpi-today" class="text-2xl md:text-3xl font-bold text-blue-950 mt-2">0</p>
           <p class="text-xs text-blue-700 mt-1">Scheduled for today</p>
         </div>
-        <div class="bg-white p-5 rounded-xl border border-amber-200 shadow-sm bg-amber-50/40">
+        <div class="bg-white p-3.5 md:p-5 rounded-xl border border-amber-200 shadow-sm bg-amber-50/40">
           <span class="text-xs font-semibold uppercase text-amber-800">Pending / Unconfirmed</span>
-          <p id="kpi-pending" class="text-3xl font-bold text-amber-900 mt-2">0</p>
+          <p id="kpi-pending" class="text-2xl md:text-3xl font-bold text-amber-900 mt-2">0</p>
           <p class="text-xs text-amber-700 mt-1">TBC mentors or unconfirmed</p>
         </div>
       </div>
 
       <!-- Tabs -->
-      <div class="flex gap-1 border-b border-slate-200 overflow-x-auto whitespace-nowrap">
+      <div class="hidden md:flex gap-1 border-b border-slate-200 overflow-x-auto whitespace-nowrap">
         <button onclick="switchHomeTab('batches')" id="tab-btn-batches" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-blue-900 text-blue-900">
           Course Batches
         </button>
@@ -189,7 +201,7 @@
     </main>
 
     <!-- VIEW B: CREATE NEW BATCH PAGE -->
-    <section id="view-new-batch" class="hidden max-w-3xl w-full mx-auto p-6">
+    <section id="view-new-batch" class="hidden max-w-3xl w-full mx-auto p-3 md:p-6">
       <button onclick="showView('view-home')" class="text-sm font-medium text-slate-600 hover:text-slate-900 mb-4 inline-block">
         &larr; Back to Home Dashboard
       </button>
@@ -300,7 +312,7 @@
     </section>
 
     <!-- VIEW C: BATCH SESSION SCHEDULE WORKSPACE (9 COLUMNS + STREAM-SPECIFIC MENTORS + CLASH BLOCKER) -->
-    <section id="view-batch-workspace" class="hidden max-w-7xl w-full mx-auto p-6 space-y-6">
+    <section id="view-batch-workspace" class="hidden max-w-7xl w-full mx-auto p-3 md:p-6 space-y-4 md:space-y-6">
       <button onclick="showView('view-home')" class="text-sm font-medium text-slate-600 hover:text-slate-900 inline-block">
         &larr; Back to Home Dashboard
       </button>
@@ -453,6 +465,35 @@
     </section>
   </div>
 
+  <!-- ==================== MOBILE: BOTTOM NAV + MENU ==================== -->
+  <nav id="mobile-nav" class="hidden md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.06)]">
+    <div class="grid grid-cols-5">
+      <button type="button" data-tab="today" onclick="mobileGo('today')" class="mnav-btn"><span class="mnav-ico">📍</span><span>Today</span></button>
+      <button type="button" data-tab="batches" onclick="mobileGo('batches')" class="mnav-btn"><span class="mnav-ico">📚</span><span>Batches</span></button>
+      <button type="button" data-tab="calendar" onclick="mobileGo('calendar')" class="mnav-btn"><span class="mnav-ico">🗓️</span><span>Calendar</span></button>
+      <button type="button" data-tab="report" onclick="mobileGo('report')" class="mnav-btn"><span class="mnav-ico">📊</span><span>Report</span></button>
+      <button type="button" data-tab="more" onclick="openMobileMenu()" class="mnav-btn"><span class="mnav-ico">☰</span><span>More</span></button>
+    </div>
+  </nav>
+
+  <div id="mobile-menu" class="hidden fixed inset-0 z-50 md:hidden" onclick="if (event.target === this) closeMobileMenu()">
+    <div class="absolute inset-0 bg-black/40" onclick="closeMobileMenu()"></div>
+    <div class="mobile-sheet absolute bottom-0 inset-x-0 bg-white rounded-t-2xl p-4 space-y-1 max-h-[85vh] overflow-y-auto">
+      <div class="w-10 h-1.5 bg-slate-300 rounded-full mx-auto mb-3"></div>
+      <p id="mobile-menu-user" class="text-xs text-slate-500 px-2 pb-2"></p>
+      <button type="button" onclick="closeMobileMenu(); openNewBatchView()" class="msheet-btn text-emerald-700 font-bold">＋ Create New Batch</button>
+      <button type="button" onclick="mobileGo('mentors')" class="msheet-btn">👩‍⚕️ Mentor Occupancy &amp; Availability</button>
+      <button type="button" onclick="mobileGo('streams')" class="msheet-btn">🧭 Streams, Owners &amp; Key Dates</button>
+      <button type="button" id="msheet-admin-mentors" onclick="closeMobileMenu(); openModal('modal-upload-mentors')" class="hidden msheet-btn">＋ Add Mentor (Stream-Wise)</button>
+      <button type="button" id="msheet-admin-users" onclick="closeMobileMenu(); openUsersModal()" class="hidden msheet-btn">👥 Manage Users</button>
+      <button type="button" onclick="closeMobileMenu(); openModal('modal-password')" class="msheet-btn">🔑 Change Password</button>
+      <button type="button" id="msheet-install" onclick="installApp()" class="hidden msheet-btn text-blue-800 font-semibold">📲 Install app on this phone</button>
+      <div id="msheet-ios-hint" class="hidden text-xs text-slate-600 bg-slate-50 rounded-lg p-3">To install on iPhone: tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>.</div>
+      <button type="button" onclick="handleLogout()" class="msheet-btn text-red-700">⎋ Logout</button>
+      <button type="button" onclick="closeMobileMenu()" class="w-full mt-2 py-2.5 rounded-lg border border-slate-300 text-sm font-medium text-slate-700">Close</button>
+    </div>
+  </div>
+
   <!-- ==================== 3. SUPERADMIN MODALS ==================== -->
   <!-- Manage Users Modal -->
   <div id="modal-users" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
@@ -520,5 +561,6 @@
   <!-- ==================== JAVASCRIPT LOGIC ==================== -->
   <script src="app.js"></script>
   <script src="modules.js"></script>
+  <script src="mobile.js"></script>
 </body>
 </html>

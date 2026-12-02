@@ -1,0 +1,31 @@
+// StudyMEDIC Course Calendar — service worker.
+// Network first: the app always loads the newest version when online.
+// The saved copy of the page and scripts is used only when the phone is offline.
+// Database calls (Supabase) are never cached.
+const CACHE = 'sm-calendar-v1';
+const SHELL = ['/', '/app.js', '/modules.js', '/mobile.js', '/mobile.css', '/manifest.webmanifest', '/icons/icon-192.png'];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  e.respondWith(
+    fetch(req)
+      .then(res => {
+        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+        return res;
+      })
+      .catch(() => caches.match(req).then(hit => hit || (req.mode === 'navigate' ? caches.match('/') : undefined))
+        .then(hit => hit || new Response('You are offline. Connect to the internet and try again.', { status: 503, headers: { 'Content-Type': 'text/plain' } })))
+  );
+});

@@ -141,6 +141,14 @@ function renderCalendar() {
   if (calState.stream !== 'ALL' && !streams.includes(calState.stream)) calState.stream = 'ALL';
 
   const items = calendarItemsByDate();
+  const compact = typeof isPhone === 'function' && isPhone();
+  // On phones, open today's list by default when looking at the current month.
+  if (compact && !calState.selected && calState.month === localDateStr().slice(0, 7)) calState.selected = localDateStr();
+  const dotColour = it => it.kind === 'key' ? 'bg-purple-500'
+    : it.s.confirmation_status === 'Cancelled' ? 'bg-slate-300'
+    : it.s.confirmation_status === 'Not done' ? 'bg-red-500'
+    : (it.s.is_tbc || ['To be confirmed', 'Pending'].includes(it.s.confirmation_status)) ? 'bg-amber-400'
+    : it.s.confirmation_status === 'Confirmed' ? 'bg-emerald-500' : 'bg-blue-500';
   const first = new Date(y, m - 1, 1);
   const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
   const today = localDateStr();
@@ -151,12 +159,14 @@ function renderCalendar() {
     const inMonth = dt.getMonth() === m - 1;
     if (i >= 28 && i % 7 === 0 && !inMonth) break;   // stop once a whole week is in the next month
     const list = items[iso] || [];
-    const shown = list.slice(0, 3).map(it => it.kind === 'key'
+    const shown = compact
+      ? (list.length ? `<div class="flex flex-wrap gap-0.5">${list.slice(0, 6).map(it => `<span class="w-1.5 h-1.5 rounded-full ${dotColour(it)}"></span>`).join('')}</div>${list.length > 1 ? `<div class="text-[10px] text-slate-500 leading-none">${list.length}</div>` : ''}` : '')
+      : list.slice(0, 3).map(it => it.kind === 'key'
       ? `<div class="truncate rounded px-1.5 py-0.5 text-[11px] font-semibold bg-purple-100 text-purple-800" title="${esc(it.k.label)} — ${esc(it.k.course)} / ${esc(it.k.stream)}">📌 ${esc(it.k.label)} · ${esc(it.k.stream)}</div>`
       : `<div class="truncate rounded px-1.5 py-0.5 text-[11px] ${sessionColour(it.s)}" title="${esc(it.s.session_name)} — ${esc(it.mentors)}">${esc(String(it.s.start_time).slice(0, 5))}${it.s.timezone !== 'IST' ? ' ' + esc(it.s.timezone) : ''} ${esc(it.b.stream_name || '')} · ${esc(it.mentors)}</div>`).join('');
-    const more = list.length > 3 ? `<div class="text-[11px] text-slate-500 px-1">+${list.length - 3} more</div>` : '';
+    const more = !compact && list.length > 3 ? `<div class="text-[11px] text-slate-500 px-1">+${list.length - 3} more</div>` : '';
     cells += `
-      <button type="button" onclick="calSelectDay('${iso}')" class="flex flex-col justify-start items-stretch text-left min-h-[104px] p-1.5 border-t border-l border-slate-200 space-y-1
+      <button type="button" onclick="calSelectDay('${iso}')" class="${compact ? 'cal-compact-cell' : ''} flex flex-col justify-start items-stretch text-left min-h-[104px] p-1.5 border-t border-l border-slate-200 space-y-1
         ${inMonth ? 'bg-white' : 'bg-slate-50 text-slate-400'} ${calState.selected === iso ? 'ring-2 ring-blue-700 ring-inset' : 'hover:bg-blue-50/40'}">
         <div class="text-xs font-semibold ${iso === today ? 'self-start inline-flex w-6 h-6 items-center justify-center rounded-full bg-blue-900 text-white' : ''}">${dt.getDate()}</div>
         ${shown}${more}
@@ -189,13 +199,13 @@ function renderCalendar() {
 
   box.innerHTML = `
     <div class="space-y-4">
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 flex flex-wrap items-center gap-3">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-3 md:p-4 flex flex-wrap items-center gap-2 md:gap-3">
         <div class="flex items-center gap-1">
           <button type="button" onclick="calMove(-1)" class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm">‹</button>
           <button type="button" onclick="calMove(0)" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold">Today</button>
           <button type="button" onclick="calMove(1)" class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm">›</button>
         </div>
-        <h3 class="text-lg font-bold text-slate-900 min-w-[170px]">${MONTHS[m - 1]} ${y}</h3>
+        <h3 class="text-lg font-bold text-slate-900 md:min-w-[170px]">${MONTHS[m - 1]} ${y}</h3>
         <select onchange="calState.course=this.value; calState.stream='ALL'; renderCalendar()" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white">
           <option value="ALL">All courses</option>${courses.map(c => `<option value="${esc(c)}" ${c === calState.course ? 'selected' : ''}>${esc(c)}</option>`).join('')}
         </select>
@@ -217,7 +227,7 @@ function renderCalendar() {
         <span>Click a day to see everything on it.</span>
       </div>
       <div class="bg-white rounded-xl border-r border-b border-slate-200 shadow-sm overflow-hidden">
-        <div class="grid grid-cols-7 bg-slate-100 text-xs font-semibold text-slate-600">${WEEKDAYS.map(d => `<div class="px-2 py-2 border-l border-slate-200">${d}</div>`).join('')}</div>
+        <div class="grid grid-cols-7 bg-slate-100 text-xs font-semibold text-slate-600">${WEEKDAYS.map(d => `<div class="px-1 md:px-2 py-2 border-l border-slate-200 text-center md:text-left">${compact ? d.slice(0, 1) : d}</div>`).join('')}</div>
         <div class="grid grid-cols-7">${cells}</div>
       </div>
       ${detail}
