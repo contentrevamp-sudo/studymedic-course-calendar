@@ -760,6 +760,8 @@ async function openBatchWorkspace(batchId) {
   document.getElementById('ws-stream-name').textContent = activeBatch.stream_name;
   document.getElementById('ws-batch-name').textContent = activeBatch.batch_name;
   document.getElementById('ws-edit-batch').classList.toggle('hidden', !(typeof canEditBatch === 'function' && canEditBatch(activeBatch)));
+  document.getElementById('ses-form-card').classList.toggle('hidden', !canEditActiveBatch());
+  document.getElementById('ws-viewonly').classList.toggle('hidden', canEditActiveBatch());
   document.getElementById('ws-coord-id').textContent = activeBatch.coordinator_id || '-';
   document.getElementById('ws-tl-id').textContent = activeBatch.team_lead_id || 'Not mapped';
   document.getElementById('ws-total-sessions').textContent = sessions.length;
@@ -854,7 +856,13 @@ function setSessionFormMode(session) {
   renderSessionRows(batchSessionsCache);
 }
 
+// Sessions can be added/changed by whoever can edit the batch (database rule 010).
+const canEditActiveBatch = () => typeof canEditBatch !== 'function' || canEditBatch(activeBatch);
+const NO_SESSION_RIGHTS = 'You can only add or change sessions in batches you created or in your assigned courses. Ask a Team Lead or SuperAdmin.';
+const sessionWriteError = err => /row-level security|permission/i.test(err?.message || '') ? NO_SESSION_RIGHTS : err?.message;
+
 function startEditSession(id) {
+  if (!canEditActiveBatch()) { alert(NO_SESSION_RIGHTS); return; }
   const s = batchSessionsCache.find(x => x.id === id);
   if (!s) return;
   document.getElementById('clash-alert-box').classList.add('hidden');
@@ -980,7 +988,9 @@ document.getElementById('add-session-form').addEventListener('submit', async (e)
     // Keep a short history in Remarks, unless the note is already there.
     const extra = notes.filter(n => !fields.remarks.includes(n));
     if (extra.length) fields.remarks = [fields.remarks.trim(), ...extra].filter(Boolean).join(' | ');
-    ({ error } = await db.from('live_sessions').update(fields).eq('id', editingSessionId));
+    let saved;
+    ({ data: saved, error } = await db.from('live_sessions').update(fields).eq('id', editingSessionId).select('id'));
+    if (!error && !(saved || []).length) error = { message: NO_SESSION_RIGHTS };
     message = notes.length ? `Session updated. ${notes.join('. ')}.` : 'Session updated.';
   } else {
     const { count } = await db.from('live_sessions').select('*', { count: 'exact', head: true }).eq('batch_id', activeBatch.id);
@@ -989,7 +999,7 @@ document.getElementById('add-session-form').addEventListener('submit', async (e)
   }
 
   if (error) {
-    document.getElementById('clash-alert-msg').textContent = error.message;
+    document.getElementById('clash-alert-msg').textContent = sessionWriteError(error);
     clashBox.classList.remove('hidden');
     return;
   }
@@ -1026,7 +1036,7 @@ function renderSessionRows(sessions) {
         <td class="py-3 px-4">${esc(s.session_name)}</td>
         <td class="py-3 px-4 font-medium text-blue-950">${esc(mNames)}</td>
         <td class="py-3 px-4">
-          <select onchange="updateSessionStatus('${esc(s.id)}', this.value)" class="text-xs font-semibold px-2.5 py-1 rounded-full border ${
+          <select onchange="updateSessionStatus('${esc(s.id)}', this.value)" ${canEditActiveBatch() ? '' : 'disabled title="View only"'} class="text-xs font-semibold px-2.5 py-1 rounded-full border ${
             s.confirmation_status === 'Confirmed' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'
           }">
             ${STATUSES.map(st => `<option value="${esc(st)}" ${s.confirmation_status === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
@@ -1034,16 +1044,17 @@ function renderSessionRows(sessions) {
         </td>
         <td class="py-3 px-4 text-xs text-slate-600">${esc(s.remarks || '-')}</td>
         <td class="py-3 px-4 text-right">
-          <button type="button" onclick="startEditSession('${esc(s.id)}')" class="px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-semibold">
+          ${canEditActiveBatch() ? `<button type="button" onclick="startEditSession('${esc(s.id)}')" class="px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-semibold">
             ${s.id === editingSessionId ? 'Editing…' : 'Edit'}
-          </button>
+          </button>` : '<span class="text-[11px] text-slate-400">View only</span>'}
         </td>
       </tr>`;
   }).join('');
 }
 
 async function updateSessionStatus(sessionId, newStatus) {
-  await db.from('live_sessions').update({ confirmation_status: newStatus }).eq('id', sessionId);
+  const { data, error } = await db.from('live_sessions').update({ confirmation_status: newStatus }).eq('id', sessionId).select('id');
+  if (error || !(data || []).length) alert(error ? 'Could not change the status: ' + sessionWriteError(error) : NO_SESSION_RIGHTS);
   openBatchWorkspace(activeBatch.id);
 }
 
