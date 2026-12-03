@@ -9,6 +9,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SM Calendar" />
   <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="/mobile.css" />
@@ -21,12 +23,12 @@
   <!-- ==================== 1. STRICT LOGIN SCREEN ==================== -->
   <div id="login-screen" class="hidden min-h-screen bg-slate-900 flex items-center justify-center p-4">
     <div class="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden">
-      <div class="bg-blue-950 px-8 py-7 text-center text-white">
-        <div class="w-12 h-12 bg-blue-800/70 rounded-xl flex items-center justify-center mx-auto mb-3 border border-blue-700 text-xl font-bold">
-          SM
-        </div>
-        <h1 class="text-xl font-bold tracking-tight">StudyMEDIC Portal</h1>
-        <p class="text-blue-200 text-xs mt-1">Operations & Academic Course Calendar System</p>
+      <div class="px-8 pt-8 pb-5 text-center bg-white">
+        <img src="/icons/logo-full.png" alt="StudyMEDIC — Delivering Medical Education Beyond Boundaries" width="640" height="244" class="mx-auto w-64 h-auto" />
+      </div>
+      <div class="bg-blue-950 px-8 py-4 text-center text-white">
+        <h1 class="text-lg font-bold tracking-tight">Course Calendar &amp; Mentor Scheduler</h1>
+        <p class="text-blue-200 text-xs mt-0.5">Operations &amp; Academic Course Calendar System</p>
       </div>
 
       <form id="login-form" class="p-8 space-y-5">
@@ -58,9 +60,14 @@
     <!-- Top Navbar -->
     <header class="app-header bg-blue-950 text-white px-4 md:px-6 py-3 md:py-4 shadow-sm sticky top-0 md:static z-40">
       <div class="max-w-7xl mx-auto flex flex-row items-center justify-between gap-3 md:gap-4">
-        <div class="min-w-0">
-          <h1 class="text-base md:text-lg font-bold tracking-tight truncate"><span class="md:hidden">StudyMEDIC Calendar</span><span class="hidden md:inline">StudyMEDIC Course Calendar & Scheduler</span></h1>
-          <p class="text-[11px] md:text-xs text-blue-200 truncate" id="header-user-info">Logged in</p>
+        <div class="min-w-0 flex items-center gap-3">
+          <span class="shrink-0 bg-white rounded-lg px-2 py-1 md:px-2.5 md:py-1.5 shadow-sm">
+            <img src="/icons/logo-header.png" alt="StudyMEDIC" width="497" height="160" class="h-7 md:h-9 w-auto block" />
+          </span>
+          <div class="min-w-0">
+            <h1 class="text-base md:text-lg font-bold tracking-tight truncate"><span class="md:hidden">Course Calendar</span><span class="hidden md:inline">Course Calendar &amp; Scheduler</span></h1>
+            <p class="text-[11px] md:text-xs text-blue-200 truncate" id="header-user-info">Logged in</p>
+          </div>
         </div>
 
         <button type="button" onclick="openMobileMenu()" aria-label="Open menu" class="md:hidden shrink-0 w-10 h-10 rounded-lg bg-blue-900 border border-blue-700 flex items-center justify-center text-xl">☰</button>
@@ -533,6 +540,7 @@
     <div class="absolute inset-0 bg-black/40" onclick="closeMobileMenu()"></div>
     <div class="mobile-sheet absolute bottom-0 inset-x-0 bg-white rounded-t-2xl p-4 space-y-1 max-h-[85vh] overflow-y-auto">
       <div class="w-10 h-1.5 bg-slate-300 rounded-full mx-auto mb-3"></div>
+      <img src="/icons/logo-header.png" alt="StudyMEDIC" width="497" height="160" class="h-8 w-auto mx-2 mb-1" />
       <p id="mobile-menu-user" class="text-xs text-slate-500 px-2 pb-2"></p>
       <button type="button" onclick="closeMobileMenu(); openNewBatchView()" class="msheet-btn text-emerald-700 font-bold">＋ Create New Batch</button>
       <button type="button" onclick="mobileGo('mentors')" class="msheet-btn">👩‍⚕️ Mentor Occupancy &amp; Availability</button>
