@@ -68,17 +68,8 @@ const keyDateBatchFull = k => { const b = k.batch_id ? batchById(k.batch_id) : n
 const keyDateAppliesTo = (k, b) => k.batch_id ? k.batch_id === b.id : (k.course === b.course_name && k.stream === b.stream_name);
 const isLiveAssigned = s => s.confirmation_status !== 'Cancelled' && !s.is_tbc && Array.isArray(s.mentor_ids) && s.mentor_ids.length > 0;
 
-// Batch status from its dates (falls back to the status chosen when it was created).
-function batchStatus(b) {
-  if (b.course_status === 'Completed') return 'Completed';
-  const today = localDateStr();
-  if (b.start_date) {
-    if (today < b.start_date) return 'Upcoming';
-    if (b.end_date && today > b.end_date) return 'Completed';
-    return 'Active';
-  }
-  return b.course_status === 'In-Progress' ? 'Active' : (b.course_status || 'Upcoming');
-}
+// Streams tab counts: same rule as the dashboard (batchStage in app.js); "Active" = Running. Dropped batches aren't counted.
+function batchStatus(b) { const st = batchStage(b); return st === 'Running' ? 'Active' : st; }
 
 // Every course/stream pair the app knows about.
 function allStreamPairs() {

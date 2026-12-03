@@ -6,8 +6,9 @@
 // The Batch ID (SM-B-…) never changes, so sessions, key dates and history stay attached.
 
 const BATCH_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const BATCH_STATUSES = ['Upcoming', 'In-Progress', 'Completed'];
-const beState = { id: null, orig: null, f: null, autoName: true, err: '', busy: false };
+const BATCH_STATUSES = ['Upcoming', 'In-Progress', 'Completed', 'Dropped'];
+const BATCH_STATUS_LABELS = { 'Upcoming': 'Upcoming', 'In-Progress': 'Running (In-Progress)', 'Completed': 'Completed', 'Dropped': 'Dropped' };
+const beState = { id: null, orig: null, f: null, autoName: true, err: '', busy: false, cancelSessions: true };
 
 function canEditBatch(b) {
   if (!currentUser || !b) return false;
@@ -44,6 +45,7 @@ function openEditBatch(batchId) {
   beState.autoName = tag !== null;
   beState.err = '';
   beState.busy = false;
+  beState.cancelSessions = true;
   beState.f = {
     course: b.course_name || '', stream: b.stream_name || '', duration: b.duration || '',
     month: b.intake_month || '', year: b.intake_year || '', tag: tag || '', name: b.batch_name || '',
@@ -135,8 +137,17 @@ function renderEditBatch() {
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
       <label class="${lbl}">Course start date<input id="be-start" type="date" value="${esc(f.start)}" onchange="beSet('start', this.value)" class="${sel}"></label>
       <label class="${lbl}">Course end date<input id="be-end" type="date" value="${esc(f.end)}" onchange="beSet('end', this.value)" class="${sel}"></label>
-      <label class="${lbl}">Batch status<select id="be-status" onchange="beSet('status', this.value)" class="${sel}">${beOptions(withCurrent(BATCH_STATUSES, f.status), f.status)}</select></label>
+      <label class="${lbl}">Batch status<select id="be-status" onchange="beSet('status', this.value)" class="${sel}">
+        ${withCurrent(BATCH_STATUSES, f.status).map(v => `<option value="${esc(v)}" ${v === f.status ? 'selected' : ''}>${esc(BATCH_STATUS_LABELS[v] || v)}</option>`).join('')}</select></label>
     </div>
+    <p class="text-[11px] text-slate-500 -mt-1">On the dashboard, Upcoming / Running / Completed follow the start and end dates automatically. Choose <b>Completed</b> to close a batch early, or <b>Dropped</b> if it was cancelled or discontinued.</p>
+    ${f.status === 'Dropped' && o.course_status !== 'Dropped' ? (() => {
+      const up = ses.filter(s => s.confirmation_status !== 'Cancelled' && s.session_date >= localDateStr());
+      return `<div class="text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg px-3 py-2 space-y-1">
+        <p><b>Dropping this batch.</b> It will show as Dropped on the dashboard and stop appearing in notifications.</p>
+        ${up.length ? `<label class="flex items-center gap-2"><input type="checkbox" ${beState.cancelSessions ? 'checked' : ''} onchange="beState.cancelSessions = this.checked">
+          <span>Also mark its ${up.length} upcoming session${up.length > 1 ? 's' : ''} as <b>Cancelled</b> (frees the mentors' time)</span></label>` : '<p>It has no upcoming sessions.</p>'}
+      </div>`; })() : ''}
 
     ${owners ? `
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t pt-3">
@@ -199,6 +210,13 @@ async function saveEditBatch() {
   }
   const i = allBatchesCache.findIndex(b => b.id === o.id);
   if (i >= 0) allBatchesCache[i] = data;
+  let cancelled = 0;
+  if (patch.course_status === 'Dropped' && beState.cancelSessions) {
+    const { data: c, error: cErr } = await db.from('live_sessions').update({ confirmation_status: 'Cancelled' })
+      .eq('batch_id', o.id).gte('session_date', localDateStr()).neq('confirmation_status', 'Cancelled').select('id');
+    if (cErr) alert('The batch was marked Dropped, but its upcoming sessions could not be cancelled: ' + cErr.message);
+    else cancelled = (c || []).length;
+  }
   closeEditBatch();
 
   // Refresh everything that shows batches: key dates (course/stream follow the batch), batch page, dashboard tabs.
@@ -207,7 +225,7 @@ async function saveEditBatch() {
   if (ws && !ws.classList.contains('hidden')) await openBatchWorkspace(o.id);
   else await loadHomeDashboard();
   const n = Object.keys(patch).length;
-  if (typeof showBatchSavedNote === 'function') showBatchSavedNote(`Batch ${data.batch_code} updated (${n} change${n > 1 ? 's' : ''}).`);
+  if (typeof showBatchSavedNote === 'function') showBatchSavedNote(`Batch ${data.batch_code} updated (${n} change${n > 1 ? 's' : ''})${cancelled ? `; ${cancelled} upcoming session${cancelled > 1 ? 's' : ''} cancelled` : ''}.`);
 }
 
 // A short "saved" note under the batch header (or an alert on the dashboard).

@@ -55,6 +55,34 @@ function sessionUtcRange(date, start, end, tz) {
   if (e <= s) e += 1440;
   return [s, e];
 }
+// A batch's stage on the dashboard.
+//   Dropped   : set by hand (Edit batch → status "Dropped") — the batch was cancelled / discontinued
+//   Completed : set by hand to close a batch early, or automatically after its end date
+//   Upcoming / Running : worked out from the start and end dates; the saved status is used only if there's no start date
+const BATCH_STAGES = [
+  { key: 'Running',   label: 'Running',   dot: '🟢', badge: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+  { key: 'Upcoming',  label: 'Upcoming',  dot: '🔵', badge: 'bg-blue-50 text-blue-800 border-blue-200' },
+  { key: 'Completed', label: 'Completed', dot: '⚪', badge: 'bg-slate-100 text-slate-700 border-slate-300' },
+  { key: 'Dropped',   label: 'Dropped',   dot: '🔴', badge: 'bg-red-50 text-red-800 border-red-200' }
+];
+function batchStage(b) {
+  if (!b) return 'Upcoming';
+  if (b.course_status === 'Dropped') return 'Dropped';
+  if (b.course_status === 'Completed') return 'Completed';
+  const today = localDateStr();
+  if (b.start_date) {
+    if (today < b.start_date) return 'Upcoming';
+    if (b.end_date && today > b.end_date) return 'Completed';
+    return 'Running';
+  }
+  return b.course_status === 'In-Progress' ? 'Running' : 'Upcoming';
+}
+function batchStageBadge(b) {
+  const st = BATCH_STAGES.find(x => x.key === batchStage(b));
+  return `<span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${st.badge}">${st.dot} ${st.label}</span>`;
+}
+const shortDate = d => { if (!d) return ''; const [y, m, dd] = d.split('-'); return `${Number(dd)} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m) - 1]} ${y}`; };
+
 function sessionHours(s) {
   const [a, b] = sessionUtcRange(s.session_date, s.start_time, s.end_time, s.timezone);
   return (b - a) / 60;
@@ -451,6 +479,64 @@ function renderGreeting(todayCount, pendingCount) {
 setInterval(() => renderGreeting(), 60 * 1000);
 
 // ==================== HOME DASHBOARD ====================
+let dashBatches = [];
+let batchStageFilter = 'all';
+function setBatchStageFilter(k) { batchStageFilter = k; renderBatchesTable(); }
+
+// Course Batches tab: stage pills (Running / Upcoming / Completed / Dropped) and the table.
+function renderBatchesTable() {
+  const bTbody = document.getElementById('batches-tbody');
+  const bar = document.getElementById('batch-stage-bar');
+  const counts = { all: dashBatches.length };
+  BATCH_STAGES.forEach(st => counts[st.key] = dashBatches.filter(b => batchStage(b) === st.key).length);
+  if (bar) {
+    const pill = (k, label, dot) => `<button type="button" onclick="setBatchStageFilter('${k}')" aria-pressed="${batchStageFilter === k}"
+      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold ${batchStageFilter === k ? 'bg-blue-900 text-white border-blue-900' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
+      ${dot ? `<span aria-hidden="true">${dot}</span>` : ''}${label} <span class="${batchStageFilter === k ? 'text-blue-100' : 'text-slate-500'}">${counts[k]}</span></button>`;
+    bar.innerHTML = pill('all', 'All batches', '') + BATCH_STAGES.map(st => pill(st.key, st.label, st.dot)).join('');
+  }
+  const order = { Running: 0, Upcoming: 1, Completed: 2, Dropped: 3 };
+  const rows = dashBatches
+    .filter(b => batchStageFilter === 'all' || batchStage(b) === batchStageFilter)
+    .map((b, i) => ({ b, i })).sort((x, y) => order[batchStage(x.b)] - order[batchStage(y.b)] || x.i - y.i).map(x => x.b);
+  if (dashBatches.length === 0) {
+    bTbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-500">No batches found. Click <b>+ Create New Batch</b> to get started.</td></tr>`;
+    return;
+  }
+  if (!rows.length) {
+    bTbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-500">No ${esc(batchStageFilter.toLowerCase())} batches.</td></tr>`;
+    return;
+  }
+  bTbody.innerHTML = rows.map(b => {
+    const bSes = allSessionsCache.filter(s => s.batch_id === b.id && s.confirmation_status !== 'Cancelled');
+    const conf = bSes.filter(s => s.confirmation_status === 'Confirmed').length;
+    const pend = bSes.filter(s => s.is_tbc || s.confirmation_status === 'To be confirmed' || s.confirmation_status === 'Pending').length;
+    const dropped = batchStage(b) === 'Dropped';
+    return `
+      <tr class="hover:bg-slate-50 ${dropped ? 'opacity-60' : ''}">
+        <td class="py-3.5 px-4 font-mono text-xs font-bold text-blue-900">${esc(b.batch_code || '-')}</td>
+        <td class="py-3.5 px-4 font-semibold text-slate-900 ${dropped ? 'line-through decoration-red-300' : ''}">${esc(b.batch_name)}</td>
+        <td class="py-3.5 px-4"><div>${batchStageBadge(b)}</div>${b.start_date ? `<div class="text-[11px] text-slate-500 mt-1 whitespace-nowrap">${esc(shortDate(b.start_date))}${b.end_date ? ' – ' + esc(shortDate(b.end_date)) : ''}</div>` : ''}</td>
+        <td class="py-3.5 px-4">
+          <span class="font-semibold text-slate-800">${esc(b.course_name)}</span>
+          <span class="block text-xs text-blue-700">${esc(b.stream_name)}</span>
+        </td>
+        <td class="py-3.5 px-4 text-xs font-mono">${esc(b.coordinator_id || '-')}</td>
+        <td class="py-3.5 px-4 text-xs font-mono">${esc(b.team_lead_id || '-')}</td>
+        <td class="py-3.5 px-4">
+          <span class="font-semibold text-emerald-700">${conf}</span> / ${bSes.length}
+          ${pend > 0 && !dropped ? `<span class="ml-2 text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">${pend} pending</span>` : ''}
+        </td>
+        <td class="py-3.5 px-4 text-right whitespace-nowrap">
+          ${typeof canEditBatch === 'function' && canEditBatch(b) ? `<button onclick="openEditBatch('${esc(b.id)}')" class="px-3 py-1.5 mr-1 border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg">✎ Edit</button>` : ''}
+          <button onclick="openBatchWorkspace('${esc(b.id)}')" class="px-3 py-1.5 bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold rounded-lg">
+            Open Schedule &rarr;
+          </button>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
 async function loadHomeDashboard() {
   const [bRes, sRes, mRes] = await Promise.all([
     db.from('batches').select('*').order('created_at', { ascending: false }),
@@ -490,37 +576,8 @@ async function loadHomeDashboard() {
   document.getElementById('kpi-pending').textContent = pending.length;
   renderGreeting(todayList.length, pending.length);
 
-  const bTbody = document.getElementById('batches-tbody');
-  if (batches.length === 0) {
-    bTbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-500">No batches found. Click <b>+ Create New Batch</b> to get started.</td></tr>`;
-  } else {
-    bTbody.innerHTML = batches.map(b => {
-      const bSes = allSessionsCache.filter(s => s.batch_id === b.id && s.confirmation_status !== 'Cancelled');
-      const conf = bSes.filter(s => s.confirmation_status === 'Confirmed').length;
-      const pend = bSes.filter(s => s.is_tbc || s.confirmation_status === 'To be confirmed' || s.confirmation_status === 'Pending').length;
-      return `
-        <tr class="hover:bg-slate-50">
-          <td class="py-3.5 px-4 font-mono text-xs font-bold text-blue-900">${esc(b.batch_code || '-')}</td>
-          <td class="py-3.5 px-4 font-semibold text-slate-900">${esc(b.batch_name)}</td>
-          <td class="py-3.5 px-4">
-            <span class="font-semibold text-slate-800">${esc(b.course_name)}</span>
-            <span class="block text-xs text-blue-700">${esc(b.stream_name)}</span>
-          </td>
-          <td class="py-3.5 px-4 text-xs font-mono">${esc(b.coordinator_id || '-')}</td>
-          <td class="py-3.5 px-4 text-xs font-mono">${esc(b.team_lead_id || '-')}</td>
-          <td class="py-3.5 px-4">
-            <span class="font-semibold text-emerald-700">${conf}</span> / ${bSes.length}
-            ${pend > 0 ? `<span class="ml-2 text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">${pend} pending</span>` : ''}
-          </td>
-          <td class="py-3.5 px-4 text-right whitespace-nowrap">
-            ${typeof canEditBatch === 'function' && canEditBatch(b) ? `<button onclick="openEditBatch('${esc(b.id)}')" class="px-3 py-1.5 mr-1 border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg">✎ Edit</button>` : ''}
-            <button onclick="openBatchWorkspace('${esc(b.id)}')" class="px-3 py-1.5 bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold rounded-lg">
-              Open Schedule &rarr;
-            </button>
-          </td>
-        </tr>`;
-    }).join('');
-  }
+  dashBatches = batches;
+  renderBatchesTable();
 
   renderMentorOccupancyTable();
   if (typeof loadExtraData === 'function') loadExtraData().then(() => renderExtraTab(activeHomeTab));
@@ -698,6 +755,7 @@ async function openBatchWorkspace(batchId) {
   allMentorsCache = mRes.data || [];
 
   document.getElementById('ws-batch-code').textContent = activeBatch.batch_code || 'BATCH';
+  document.getElementById('ws-stage').innerHTML = batchStageBadge(activeBatch);
   document.getElementById('ws-course-name').textContent = activeBatch.course_name;
   document.getElementById('ws-stream-name').textContent = activeBatch.stream_name;
   document.getElementById('ws-batch-name').textContent = activeBatch.batch_name;

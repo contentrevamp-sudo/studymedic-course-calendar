@@ -29,7 +29,8 @@ async function buildNotifications() {
   const items = [];
   const today = localDateStr();
   const inDays = n => addDays(today, n);
-  const visible = b => !visibleBatchIds || visibleBatchIds.size === 0 || visibleBatchIds.has(b);
+  const liveBatch = id => { const b = allBatchesCache.find(x => x.id === id); return !b || !['Dropped', 'Completed'].includes(batchStage(b)); };
+  const visible = b => (!visibleBatchIds || visibleBatchIds.size === 0 || visibleBatchIds.has(b)) && liveBatch(b);
   const batch = id => allBatchesCache.find(b => b.id === id);
   const bName = id => { const b = batch(id); return b ? (b.batch_code || b.batch_name) : 'batch'; };
   const mentorById = id => allMentorsCache.find(m => m.id === id);
