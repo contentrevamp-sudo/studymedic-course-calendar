@@ -144,7 +144,7 @@
       </div>
 
       <!-- Tabs -->
-      <div class="hidden md:flex gap-1 border-b border-slate-200 overflow-x-auto whitespace-nowrap">
+      <div id="home-tabs-bar" class="hidden md:flex gap-1 border-b border-slate-200 overflow-x-auto whitespace-nowrap">
         <button onclick="switchHomeTab('batches')" id="tab-btn-batches" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-blue-900 text-blue-900">
           Course Batches
         </button>
@@ -162,6 +162,9 @@
         </button>
         <button onclick="switchHomeTab('streams')" id="tab-btn-streams" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
           Streams, Owners &amp; Key Dates
+        </button>
+        <button onclick="switchHomeTab('mgmt')" id="tab-btn-mgmt" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+          Management Reports
         </button>
         <button onclick="switchHomeTab('activity')" id="tab-btn-activity" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
           Activity Log
@@ -247,6 +250,9 @@
 
       <!-- Tab 6: Streams, Owners & Key Dates (filled by modules.js) -->
       <div id="home-tab-streams" class="hidden"></div>
+
+      <!-- Management Reports — SuperAdmin + Team Lead (filled by reports.js) -->
+      <div id="home-tab-mgmt" class="hidden"></div>
 
       <!-- Tab 7: Activity Log — SuperAdmin only (filled by modules.js) -->
       <div id="home-tab-activity" class="hidden"></div>
@@ -572,6 +578,7 @@
       <button type="button" onclick="mobileGo('streams')" class="msheet-btn">🧭 Streams, Owners &amp; Key Dates</button>
       <button type="button" id="msheet-admin-mentors" onclick="closeMobileMenu(); openNewMentor()" class="hidden msheet-btn">＋ Add Mentor</button>
       <button type="button" id="msheet-admin-users" onclick="closeMobileMenu(); openUsersModal()" class="hidden msheet-btn">👥 Manage Users</button>
+      <button type="button" id="msheet-mgmt" onclick="mobileGo('mgmt')" class="hidden msheet-btn">📈 Management Reports</button>
       <button type="button" id="msheet-activity" onclick="mobileGo('activity')" class="hidden msheet-btn">📜 Activity Log</button>
       <button type="button" onclick="toggleTheme()" class="theme-toggle msheet-btn"><span class="tt-ico" aria-hidden="true">🌙</span> <span class="tt-txt">Dark mode</span></button>
       <button type="button" onclick="closeMobileMenu(); openModal('modal-password')" class="msheet-btn">🔑 Change Password</button>
@@ -651,6 +658,7 @@
   <script src="mentors-admin.js"></script>
   <script src="batches-admin.js"></script>
   <script src="catalog-admin.js"></script>
+  <script src="reports.js"></script>
   <script src="notifications.js"></script>
   <script src="theme-toggle.js"></script>
   <script src="mobile.js"></script>

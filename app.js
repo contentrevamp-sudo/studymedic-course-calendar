@@ -396,6 +396,7 @@ function enterApp() {
   if (['SuperAdmin', 'TeamLead'].includes(currentUser.role)) {
     document.getElementById('btn-admin-mentors').classList.remove('hidden');
     document.getElementById('btn-tab-add-mentor').classList.remove('hidden');
+    document.getElementById('tab-btn-mgmt').classList.remove('hidden');
   }
   if (currentUser.role === 'SuperAdmin') {
     document.getElementById('btn-admin-users').classList.remove('hidden');
@@ -411,7 +412,7 @@ function showView(viewId) {
   if (viewId === 'view-home') loadHomeDashboard();
 }
 
-const HOME_TABS = ['batches', 'mentors', 'today', 'calendar', 'report', 'streams', 'activity'];
+const HOME_TABS = ['batches', 'mentors', 'today', 'calendar', 'report', 'streams', 'mgmt', 'activity'];
 let activeHomeTab = 'batches';
 
 function switchHomeTab(tab) {

@@ -184,3 +184,28 @@ body.theme-prime .msheet-btn:active { background: var(--pv-surface-3); }
 .nb-title { font-size: 13px; font-weight: 600; color: var(--pv-text, #0f172a); }
 .nb-text { font-size: 12px; color: var(--pv-text-4, #475569); margin-top: 2px; line-height: 1.35; }
 .nb-when { font-size: 11px; color: var(--pv-muted, #64748b); margin-top: 3px; }
+
+/* ---------- Management reports: chart colours (both modes) and printing ---------- */
+.rpt-grid { stroke: #e2e8f0; stroke-width: 1; }
+.rpt-axis { fill: #64748b; font-size: 11px; }
+.rpt-hbar { background: #2370cd; display: block; }
+.rpt-prog { background: #2370cd; }
+.rpt-prog-muted { background: #94a3b8; }
+.rpt-prog-warn { background: #dc3c3d; }
+.rpt-bar:hover path { opacity: .85; }
+body.theme-prime .rpt-grid { stroke: var(--pv-border); }
+body.theme-prime .rpt-axis { fill: var(--pv-muted); }
+body.theme-prime .rpt-hbar, body.theme-prime .rpt-prog { background: #338ced; }
+body.theme-prime .rpt-prog-muted { background: #5b6b7a; }
+@media print {
+  body.rpt-printing header, body.rpt-printing #mobile-nav, body.rpt-printing #welcome-banner, body.rpt-printing #kpi-grid,
+  body.rpt-printing #mobile-tab-title, body.rpt-printing .rpt-noprint, body.rpt-printing [id^="tab-btn-"],
+  body.rpt-printing #home-tabs-bar, body.rpt-printing .nb-panel { display: none !important; }
+  body.rpt-printing [id^="home-tab-"]:not(#home-tab-mgmt) { display: none !important; }
+  body.rpt-printing #home-tab-mgmt { display: block !important; }
+  body.rpt-printing { background: #fff !important; }
+  body.rpt-printing .rpt-card, body.rpt-printing .rpt-tile { break-inside: avoid; box-shadow: none !important; }
+  body.rpt-printing .rpt-table { font-size: 9px; }
+  body.rpt-printing main, body.rpt-printing #app-shell { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  @page { size: A4 landscape; margin: 12mm; }
+}

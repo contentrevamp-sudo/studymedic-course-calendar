@@ -7,14 +7,15 @@ const isPhone = () => window.matchMedia('(max-width: 767px)').matches;
 const TAB_TITLES = {
   batches: 'Course Batches', mentors: 'Mentor Occupancy', today: "Today's Live Classes",
   calendar: 'Calendar', report: 'Mentor Assignment Report', streams: 'Streams, Owners & Key Dates',
-  activity: 'Activity Log'
+  activity: 'Activity Log',
+  mgmt: 'Management Reports'
 };
 
 // ---------- Bottom navigation ----------
 function syncMobileNav(tab) {
   document.querySelectorAll('#mobile-nav .mnav-btn').forEach(b => {
     const t = b.dataset.tab;
-    const on = t === tab || (t === 'more' && ['mentors', 'streams', 'activity'].includes(tab));
+    const on = t === tab || (t === 'more' && ['mentors', 'streams', 'activity', 'mgmt'].includes(tab));
     b.classList.toggle('active', on);
   });
   const title = document.getElementById('mobile-tab-title');
@@ -45,6 +46,7 @@ function openMobileMenu() {
   const admin = typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'SuperAdmin';
   const manager = admin || (typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'TeamLead');
   document.getElementById('msheet-admin-mentors').classList.toggle('hidden', !manager);
+  document.getElementById('msheet-mgmt').classList.toggle('hidden', !manager);
   document.getElementById('msheet-admin-users').classList.toggle('hidden', !admin);
   document.getElementById('msheet-activity').classList.toggle('hidden', !admin);
   updateInstallOptions();
