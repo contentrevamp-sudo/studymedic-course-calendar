@@ -257,7 +257,7 @@ function profileHtml() {
   const first = rows[0];
   const manage = canManageMentors();
   const overall = doctorStatus(rows);
-  const live = s => s.confirmation_status !== 'Cancelled' && !s.is_tbc && Array.isArray(s.mentor_ids);
+  const live = s => !isOffSession(s) && !s.is_tbc && Array.isArray(s.mentor_ids);
   const today = localDateStr();
   const sorted = [...rows].sort((a, b) => (a.status === NOT_ELIGIBLE) - (b.status === NOT_ELIGIBLE) || String(a.courses[1]).localeCompare(String(b.courses[1])));
   const dis = manage ? '' : 'disabled';
@@ -373,7 +373,7 @@ async function mpCheckUpcoming(ids, who) {
   if (!ids.length) { mState.upcoming = null; return; }
   const { data, error } = await db.from('live_sessions')
     .select('id, batch_id, session_date, start_time, end_time, timezone, session_no, session_name, confirmation_status, mentor_ids')
-    .overlaps('mentor_ids', ids).gte('session_date', localDateStr()).neq('confirmation_status', 'Cancelled')
+    .overlaps('mentor_ids', ids).gte('session_date', localDateStr()).not('confirmation_status', 'in', '("Cancelled","Postponed")')
     .order('session_date', { ascending: true });
   mState.upcoming = error ? null : (data || []);
   mState.upcomingFor = who;

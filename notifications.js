@@ -34,7 +34,7 @@ async function buildNotifications() {
   const batch = id => allBatchesCache.find(b => b.id === id);
   const bName = id => { const b = batch(id); return b ? (b.batch_code || b.batch_name) : 'batch'; };
   const mentorById = id => allMentorsCache.find(m => m.id === id);
-  const upcoming = allSessionsCache.filter(s => s.confirmation_status !== 'Cancelled' && s.session_date >= today && visible(s.batch_id));
+  const upcoming = allSessionsCache.filter(s => !isOffSession(s) && s.session_date >= today && visible(s.batch_id));
   const slot = s => fmtSlot(s.session_date, s.start_time, s.end_time, s.timezone);
   const label = s => `${s.session_no || 'Session'}${s.session_name ? ' “' + s.session_name + '”' : ''}`;
 
@@ -62,7 +62,7 @@ async function buildNotifications() {
   });
   // 4. Double bookings (same doctor, overlapping times) in the next 14 days
   const byDoctor = new Map();
-  allSessionsCache.filter(s => s.confirmation_status !== 'Cancelled' && !s.is_tbc && s.session_date >= today && s.session_date <= inDays(14)).forEach(s => {
+  allSessionsCache.filter(s => !isOffSession(s) && !s.is_tbc && s.session_date >= today && s.session_date <= inDays(14)).forEach(s => {
     (s.mentor_ids || []).forEach(id => {
       const m = mentorById(id); if (!m) return;
       const k = String(m.name).trim().toLowerCase();

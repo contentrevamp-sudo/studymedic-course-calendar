@@ -11,7 +11,10 @@ let COURSE_STREAMS_MAP = {};
 let DURATIONS = [];
 const ADD_NEW = '__add_new__';
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-const STATUSES = ['Confirmed','To be confirmed','Pending','Newly added Module','Not done','Cancelled'];
+const STATUSES = ['Confirmed','To be confirmed','Pending','Newly added Module','Postponed','Not done','Cancelled'];
+// Cancelled and Postponed sessions won't run on their date: they don't book the mentor or count as live.
+const OFF_STATUSES = ['Cancelled', 'Postponed'];
+function isOffSession(s) { return OFF_STATUSES.includes(s && s.confirmation_status); }
 // Minutes ahead of UTC for each timezone option on the session form.
 const TZ_OFFSET_MIN = { IST: 330, GMT: 0, PST: -480 };
 
@@ -509,7 +512,7 @@ function renderBatchesTable() {
     return;
   }
   bTbody.innerHTML = rows.map(b => {
-    const bSes = allSessionsCache.filter(s => s.batch_id === b.id && s.confirmation_status !== 'Cancelled');
+    const bSes = allSessionsCache.filter(s => s.batch_id === b.id && !isOffSession(s));
     const conf = bSes.filter(s => s.confirmation_status === 'Confirmed').length;
     const pend = bSes.filter(s => s.is_tbc || s.confirmation_status === 'To be confirmed' || s.confirmation_status === 'Pending').length;
     const dropped = batchStage(b) === 'Dropped';
@@ -570,7 +573,7 @@ async function loadHomeDashboard() {
     : allSessionsCache.filter(s => visibleBatchIds.has(s.batch_id));
 
   const todayStr = localDateStr();
-  const active = visibleSessions.filter(s => s.confirmation_status !== 'Cancelled');
+  const active = visibleSessions.filter(s => !isOffSession(s));
   const assigned = active.filter(s => !s.is_tbc && Array.isArray(s.mentor_ids) && s.mentor_ids.length > 0);
   const todayList = active.filter(s => s.session_date === todayStr);
   const pending = active.filter(s => s.is_tbc || s.confirmation_status === 'To be confirmed' || s.confirmation_status === 'Pending');
@@ -640,7 +643,7 @@ function renderMentorOccupancyTable() {
 
   document.getElementById('mentors-tbody').innerHTML = rows.map(m => {
     const { course, stream } = extractMentorCourseStream(m);
-    const live = s => s.confirmation_status !== 'Cancelled' && !s.is_tbc && Array.isArray(s.mentor_ids);
+    const live = s => !isOffSession(s) && !s.is_tbc && Array.isArray(s.mentor_ids);
 
     const rowSes = allSessionsCache.filter(s => live(s) && s.mentor_ids.includes(m.id));
 
@@ -932,7 +935,7 @@ document.getElementById('add-session-form').addEventListener('submit', async (e)
       .select('*, batches(course_name, stream_name, batch_name)')
       .gte('session_date', addDays(session_date, -1))
       .lte('session_date', addDays(session_date, 1))
-      .neq('confirmation_status', 'Cancelled')
+      .not('confirmation_status', 'in', '("Cancelled","Postponed")')
       .eq('is_tbc', false);
 
     if (nearErr) {

@@ -67,7 +67,7 @@ function sessionShort(s, batch) {
 const keyDateBatchName = k => { if (!k.batch_id) return ''; const b = batchById(k.batch_id); return b ? (b.batch_code || b.batch_name) : 'Batch'; };
 const keyDateBatchFull = k => { const b = k.batch_id ? batchById(k.batch_id) : null; return b ? `${b.batch_code || ''} — ${b.batch_name}` : ''; };
 const keyDateAppliesTo = (k, b) => k.batch_id ? k.batch_id === b.id : (k.course === b.course_name && k.stream === b.stream_name);
-const isLiveAssigned = s => s.confirmation_status !== 'Cancelled' && !s.is_tbc && Array.isArray(s.mentor_ids) && s.mentor_ids.length > 0;
+const isLiveAssigned = s => !isOffSession(s) && !s.is_tbc && Array.isArray(s.mentor_ids) && s.mentor_ids.length > 0;
 
 // Streams tab counts: same rule as the dashboard (batchStage in app.js); "Active" = Running. Dropped batches aren't counted.
 function batchStatus(b) { const st = batchStage(b); return st === 'Running' ? 'Active' : st; }
@@ -129,6 +129,7 @@ function calendarItemsByDate() {
 
 function sessionColour(s) {
   if (s.confirmation_status === 'Cancelled') return 'bg-slate-100 text-slate-500 line-through';
+  if (s.confirmation_status === 'Postponed') return 'bg-orange-50 text-orange-800 italic';
   if (s.confirmation_status === 'Not done') return 'bg-red-50 text-red-700';
   if (s.is_tbc || ['To be confirmed', 'Pending'].includes(s.confirmation_status)) return 'bg-amber-50 text-amber-800';
   if (s.confirmation_status === 'Confirmed') return 'bg-emerald-50 text-emerald-800';
@@ -150,6 +151,7 @@ function renderCalendar() {
   if (compact && !calState.selected && calState.month === localDateStr().slice(0, 7)) calState.selected = localDateStr();
   const dotColour = it => it.kind === 'key' ? 'bg-purple-500'
     : it.s.confirmation_status === 'Cancelled' ? 'bg-slate-300'
+    : it.s.confirmation_status === 'Postponed' ? 'bg-orange-500'
     : it.s.confirmation_status === 'Not done' ? 'bg-red-500'
     : (it.s.is_tbc || ['To be confirmed', 'Pending'].includes(it.s.confirmation_status)) ? 'bg-amber-400'
     : it.s.confirmation_status === 'Confirmed' ? 'bg-emerald-500' : 'bg-blue-500';
@@ -225,6 +227,7 @@ function renderCalendar() {
         <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800">Confirmed</span>
         <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800">TBC / Pending</span>
         <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-800">Other status</span>
+        <span class="px-2 py-0.5 rounded bg-orange-50 text-orange-800 italic">Postponed</span>
         <span class="px-2 py-0.5 rounded bg-red-50 text-red-700">Not done</span>
         <span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800">📌 Key date</span>
         <span>Times are IST unless marked GMT / PST.</span>

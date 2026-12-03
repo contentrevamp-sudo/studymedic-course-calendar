@@ -103,7 +103,7 @@ function renderEditBatch() {
   const sel = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white';
   const lbl = 'block text-xs font-semibold text-slate-600 mb-1';
   const ses = allSessionsCache.filter(s => s.batch_id === o.id);
-  const outside = ses.filter(s => s.confirmation_status !== 'Cancelled' &&
+  const outside = ses.filter(s => !isOffSession(s) &&
     ((f.start && s.session_date < f.start) || (f.end && s.session_date > f.end)));
   const streamChanged = f.course !== o.course_name || f.stream !== o.stream_name;
 

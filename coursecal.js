@@ -13,7 +13,7 @@ const CC_LIBS = {
 };
 const CC_NAVY = '#1c3a6e', CC_GOLD = '#b8860b', CC_BOX = '#f3f6fb', CC_ALT = '#f6f8fb', CC_LINE = '#d6dce6';
 const CC_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const CC_SESSION_STATUSES = ['Completed', 'Scheduled', 'Rescheduled', 'Not done', 'Cancelled'];
+const CC_SESSION_STATUSES = ['Completed', 'Scheduled', 'Rescheduled', 'Postponed', 'Not done', 'Cancelled'];
 
 function ccLoad(url, ready) {
   if (ready()) return Promise.resolve();
@@ -46,6 +46,7 @@ function ccTitle(b) {
 function ccMentorStatus(s) {
   if (s.confirmation_status === 'Cancelled') return '-';
   if (s.is_tbc || !(s.mentor_ids || []).length) return 'TBC';
+  if (s.confirmation_status === 'Postponed') return 'Pending';   // mentor must re-confirm for the new date
   if (['Confirmed', 'Not done'].includes(s.confirmation_status)) return 'Confirmed';
   if (s.confirmation_status === 'Pending') return 'Pending';
   if (s.confirmation_status === 'Newly added Module') return 'New module';
@@ -53,6 +54,7 @@ function ccMentorStatus(s) {
 }
 function ccSessionStatus(s) {
   if (s.confirmation_status === 'Cancelled') return 'Cancelled';
+  if (s.confirmation_status === 'Postponed') return 'Postponed';
   if (s.confirmation_status === 'Not done') return 'Not done';
   const end = sessionUtcRange(s.session_date, s.start_time, s.end_time, s.timezone)[1] * 60000;   // minutes → ms
   if (end <= Date.now()) return 'Completed';
@@ -71,7 +73,7 @@ function ccBuild(batchId) {
   // Standard time: the most common start time of regular sessions; intro time shown if different.
   const commonTime = list => { const c = new Map(); list.forEach(s => { const k = ccTime(s); c.set(k, (c.get(k) || 0) + 1); });
     return [...c.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || ''; };
-  const std = commonTime(sessions.filter(s => !isIntro(s)) .filter(s => s.confirmation_status !== 'Cancelled')) || commonTime(sessions);
+  const std = commonTime(sessions.filter(s => !isIntro(s)) .filter(s => !isOffSession(s))) || commonTime(sessions);
   const introT = commonTime(sessions.filter(isIntro));
   const stdTime = std ? (introT && introT !== std ? `${std} (Intro: ${introT})` : std) : '-';
   const total = sessions.length ? `${sessions.length}${intros ? ` (Intro${intros > 1 ? 's ' + intros : ''} + ${regular} Session${regular === 1 ? '' : 's'})` : ''}` : '0';
@@ -164,7 +166,7 @@ async function downloadCourseCalendarPdf(batchId) {
   cell('Course Coordinator: ', d.meta.coordinator, 80, boxY + 10.8, 64);
   cell('Team Lead: ', d.meta.teamLead, W - M - 3, boxY + 10.8, 50, 'right');
 
-  const statusColor = v => ({ Completed: '#0b7a2a', Cancelled: '#c0392b', Rescheduled: '#a05a00', 'Not done': '#7d3c98', TBC: '#a05a00', Pending: '#a05a00' })[v];
+  const statusColor = v => ({ Completed: '#0b7a2a', Cancelled: '#c0392b', Rescheduled: '#a05a00', Postponed: '#8a4b08', 'Not done': '#7d3c98', TBC: '#a05a00', Pending: '#a05a00' })[v];
   doc.autoTable({
     startY: boxY + 19,
     margin: { left: M, right: M, top: 14, bottom: 16 },
@@ -266,7 +268,7 @@ async function downloadCourseCalendarExcel(batchId) {
     c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
     c.border = { top: thin, bottom: thin, left: thin, right: thin };
   });
-  const colour = { Completed: 'FF0B7A2A', Cancelled: 'FFC0392B', Rescheduled: 'FFA05A00', 'Not done': 'FF7D3C98', TBC: 'FFA05A00', Pending: 'FFA05A00' };
+  const colour = { Completed: 'FF0B7A2A', Cancelled: 'FFC0392B', Rescheduled: 'FFA05A00', Postponed: 'FF8A4B08', 'Not done': 'FF7D3C98', TBC: 'FFA05A00', Pending: 'FFA05A00' };
   const rows = d.rows.length ? d.rows : [['', '', '', '', '', 'No sessions scheduled yet.', '', '', '']];
   rows.forEach((r, i) => {
     const row = ws.getRow(12 + i);
