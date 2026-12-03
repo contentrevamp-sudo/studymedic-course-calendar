@@ -1,0 +1,186 @@
+/* StudyMEDIC Course Calendar — dark "streaming app" theme (inspired by the Prime Video look:
+   deep navy-black background, slate-blue cards, bright blue highlights, white text).
+   Loaded after Tailwind and mobile.css. Every rule is under body.theme-prime, so removing that
+   class from <body> brings back the original light look. Layout is untouched; only colours change. */
+
+body.theme-prime {
+  --pv-bg: #0f171e;          /* page */
+  --pv-deep: #0a1015;        /* header */
+  --pv-surface: #1a242f;     /* cards, modals */
+  --pv-surface-2: #232f3e;   /* inputs, table headers, raised areas */
+  --pv-surface-3: #2c3a4a;   /* hover */
+  --pv-subtle: #151f28;      /* boxes inside cards */
+  --pv-border: #2e3b48;
+  --pv-border-strong: #425466;
+  --pv-text: #ffffff;
+  --pv-text-2: #e3e8ec;
+  --pv-text-3: #c3ccd3;
+  --pv-text-4: #a3b0ba;
+  --pv-muted: #8197a4;
+  --pv-faint: #64798a;
+  --pv-accent: #00a8e1;      /* main blue */
+  --pv-accent-hover: #29bdf0;
+  --pv-accent-text: #4fc3f7; /* blue text on dark */
+  --pv-green: #3ddc97;  --pv-green-bg: rgba(61, 220, 151, .12);  --pv-green-bd: rgba(61, 220, 151, .35);
+  --pv-red: #ff7b7b;    --pv-red-bg: rgba(255, 99, 99, .13);     --pv-red-bd: rgba(255, 99, 99, .38);
+  --pv-amber: #ffc857;  --pv-amber-bg: rgba(255, 200, 87, .13);  --pv-amber-bd: rgba(255, 200, 87, .38);
+  --pv-purple: #c4b5fd; --pv-purple-bg: rgba(167, 139, 250, .15); --pv-purple-bd: rgba(167, 139, 250, .4);
+  --pv-orange: #ffad6b; --pv-orange-bg: rgba(255, 159, 67, .14); --pv-orange-bd: rgba(255, 159, 67, .4);
+  --pv-blue-bg: rgba(0, 168, 225, .13); --pv-blue-bd: rgba(0, 168, 225, .4);
+  background: var(--pv-bg) !important;
+  color: var(--pv-text-2);
+  color-scheme: dark;
+}
+
+/* ---------- surfaces ---------- */
+body.theme-prime .bg-white { background-color: var(--pv-surface) !important; }
+body.theme-prime .bg-slate-50 { background-color: var(--pv-subtle) !important; }
+body.theme-prime .bg-slate-100 { background-color: var(--pv-surface-2) !important; }
+body.theme-prime .bg-slate-200, body.theme-prime .bg-slate-300 { background-color: var(--pv-border) !important; }
+body.theme-prime .bg-slate-800 { background-color: var(--pv-surface-3) !important; }
+body.theme-prime .bg-slate-900 { background-color: var(--pv-bg) !important; }
+body.theme-prime .bg-blue-950 { background-color: var(--pv-deep) !important; }
+body.theme-prime .app-header { border-bottom: 1px solid var(--pv-border); box-shadow: 0 2px 12px rgba(0, 0, 0, .35) !important; }
+body.theme-prime .hover\:bg-slate-50:hover, body.theme-prime .hover\:bg-slate-100:hover,
+body.theme-prime .hover\:bg-white:hover, body.theme-prime .hover\:bg-blue-50\/40:hover { background-color: var(--pv-surface-3) !important; }
+body.theme-prime .hover\:bg-slate-700:hover { background-color: var(--pv-border-strong) !important; }
+body.theme-prime .shadow-sm, body.theme-prime .shadow, body.theme-prime .shadow-lg, body.theme-prime .shadow-xl { box-shadow: 0 4px 18px rgba(0, 0, 0, .35) !important; }
+
+/* Logo panels stay white (the logo has a white background). */
+body.theme-prime .keep-white { background-color: #fff !important; }
+
+/* ---------- text ---------- */
+body.theme-prime .text-slate-900 { color: var(--pv-text) !important; }
+body.theme-prime .text-slate-800 { color: var(--pv-text-2) !important; }
+body.theme-prime .text-slate-700 { color: var(--pv-text-3) !important; }
+body.theme-prime .text-slate-600 { color: var(--pv-text-4) !important; }
+body.theme-prime .text-slate-500 { color: var(--pv-muted) !important; }
+body.theme-prime .text-slate-400 { color: var(--pv-faint) !important; }
+body.theme-prime .hover\:text-slate-800:hover, body.theme-prime .hover\:text-slate-900:hover { color: var(--pv-text) !important; }
+body.theme-prime .text-blue-950, body.theme-prime .text-blue-900, body.theme-prime .text-blue-800,
+body.theme-prime .text-blue-700, body.theme-prime .hover\:text-blue-800:hover, body.theme-prime .hover\:text-blue-600:hover { color: var(--pv-accent-text) !important; }
+body.theme-prime .text-blue-100, body.theme-prime .text-blue-200, body.theme-prime .text-blue-300 { color: var(--pv-text-4) !important; }
+body.theme-prime h1, body.theme-prime h2, body.theme-prime h3 { letter-spacing: -0.01em; }
+
+/* ---------- borders ---------- */
+body.theme-prime .border-slate-100, body.theme-prime .border-slate-200, body.theme-prime .border-slate-300,
+body.theme-prime .border-b, body.theme-prime .border-t { border-color: var(--pv-border) !important; }
+body.theme-prime .divide-slate-100 > * + *, body.theme-prime .divide-slate-200 > * + *, body.theme-prime .divide-y > * + * { border-color: var(--pv-border) !important; }
+body.theme-prime .border-blue-700, body.theme-prime .border-blue-800 { border-color: var(--pv-border-strong) !important; }
+body.theme-prime .border-blue-900 { border-color: var(--pv-accent) !important; }
+body.theme-prime .border-blue-200 { border-color: var(--pv-blue-bd) !important; }
+body.theme-prime .border-white\/30 { border-color: rgba(255, 255, 255, .25) !important; }
+
+/* ---------- buttons (primary = bright blue) ---------- */
+body.theme-prime .bg-blue-900, body.theme-prime .bg-blue-800, body.theme-prime .bg-blue-500 { background-color: var(--pv-accent) !important; color: #fff; }
+body.theme-prime .hover\:bg-blue-800:hover { background-color: var(--pv-accent-hover) !important; }
+body.theme-prime .bg-blue-900\/60 { background-color: rgba(0, 168, 225, .25) !important; }
+body.theme-prime .bg-blue-50, body.theme-prime .bg-blue-100, body.theme-prime .bg-blue-50\/40 { background-color: var(--pv-blue-bg) !important; }
+body.theme-prime .hover\:bg-blue-100:hover { background-color: rgba(0, 168, 225, .22) !important; }
+body.theme-prime button, body.theme-prime a { transition: background-color .15s, color .15s, border-color .15s, transform .15s; }
+/* Header buttons: dark pills with a blue edge on hover */
+body.theme-prime .app-header button.bg-blue-900 { background-color: var(--pv-surface-2) !important; border-color: var(--pv-border-strong) !important; }
+body.theme-prime .app-header button.bg-blue-900:hover { background-color: var(--pv-surface-3) !important; border-color: var(--pv-accent) !important; }
+
+/* ---------- status colours ---------- */
+body.theme-prime .bg-emerald-50, body.theme-prime .bg-emerald-100, body.theme-prime .bg-emerald-500\/20, body.theme-prime .bg-green-50 { background-color: var(--pv-green-bg) !important; }
+body.theme-prime .text-emerald-700, body.theme-prime .text-emerald-800, body.theme-prime .text-emerald-900, body.theme-prime .text-green-700 { color: var(--pv-green) !important; }
+body.theme-prime .text-emerald-200 { color: #a7f3d0 !important; }
+body.theme-prime .border-emerald-200 { border-color: var(--pv-green-bd) !important; }
+body.theme-prime .bg-emerald-600, body.theme-prime .bg-emerald-700, body.theme-prime .bg-emerald-500 { background-color: #12a26b !important; }
+body.theme-prime .hover\:bg-emerald-500:hover, body.theme-prime .hover\:bg-emerald-800:hover { background-color: #17b97b !important; }
+
+body.theme-prime .bg-red-50, body.theme-prime .bg-red-100, body.theme-prime .bg-red-900\/60 { background-color: var(--pv-red-bg) !important; }
+body.theme-prime .hover\:bg-red-50:hover { background-color: rgba(255, 99, 99, .2) !important; }
+body.theme-prime .text-red-700, body.theme-prime .text-red-800, body.theme-prime .text-red-900 { color: var(--pv-red) !important; }
+body.theme-prime .text-red-50, body.theme-prime .text-red-100 { color: #ffd6d6 !important; }
+body.theme-prime .border-red-200, body.theme-prime .border-red-600 { border-color: var(--pv-red-bd) !important; }
+body.theme-prime .decoration-red-300 { text-decoration-color: rgba(255, 123, 123, .6) !important; }
+body.theme-prime .bg-red-600, body.theme-prime .bg-red-500 { background-color: #e5484d !important; }
+body.theme-prime .hover\:bg-red-800:hover { background-color: #f2555a !important; }
+
+body.theme-prime .bg-amber-50, body.theme-prime .bg-amber-100, body.theme-prime .bg-amber-50\/40, body.theme-prime .bg-amber-400\/20, body.theme-prime .bg-yellow-50 { background-color: var(--pv-amber-bg) !important; }
+body.theme-prime .text-amber-700, body.theme-prime .text-amber-800, body.theme-prime .text-amber-900 { color: var(--pv-amber) !important; }
+body.theme-prime .text-amber-200 { color: #fde68a !important; }
+body.theme-prime .border-amber-100, body.theme-prime .border-amber-200 { border-color: var(--pv-amber-bd) !important; }
+body.theme-prime .bg-amber-400 { background-color: #f5b342 !important; }
+body.theme-prime .ring-amber-400 { --tw-ring-color: #f5b342 !important; }
+
+body.theme-prime .bg-purple-50, body.theme-prime .bg-purple-100, body.theme-prime .bg-purple-50\/50, body.theme-prime .bg-purple-50\/60, body.theme-prime .bg-purple-500\/20 { background-color: var(--pv-purple-bg) !important; }
+body.theme-prime .hover\:bg-purple-100:hover, body.theme-prime .hover\:bg-purple-500\/30:hover { background-color: rgba(167, 139, 250, .25) !important; }
+body.theme-prime .text-purple-800, body.theme-prime .text-purple-900 { color: var(--pv-purple) !important; }
+body.theme-prime .border-purple-100, body.theme-prime .border-purple-200, body.theme-prime .border-purple-300, body.theme-prime .border-purple-300\/50 { border-color: var(--pv-purple-bd) !important; }
+
+body.theme-prime .bg-orange-50, body.theme-prime .bg-orange-100 { background-color: var(--pv-orange-bg) !important; }
+body.theme-prime .text-orange-800, body.theme-prime .text-orange-900 { color: var(--pv-orange) !important; }
+body.theme-prime .border-orange-200, body.theme-prime .border-orange-300 { border-color: var(--pv-orange-bd) !important; }
+
+/* ---------- form fields ---------- */
+body.theme-prime input:not([type=checkbox]):not([type=radio]), body.theme-prime select, body.theme-prime textarea {
+  background-color: var(--pv-surface-2) !important; color: var(--pv-text) !important; border-color: var(--pv-border-strong) !important;
+}
+body.theme-prime input:disabled, body.theme-prime select:disabled, body.theme-prime textarea:disabled { opacity: .6; }
+body.theme-prime input::placeholder, body.theme-prime textarea::placeholder { color: var(--pv-faint) !important; }
+body.theme-prime input:focus, body.theme-prime select:focus, body.theme-prime textarea:focus {
+  outline: none !important; border-color: var(--pv-accent) !important; box-shadow: 0 0 0 3px rgba(0, 168, 225, .25) !important;
+}
+body.theme-prime input[type=checkbox], body.theme-prime input[type=radio] { accent-color: var(--pv-accent); }
+body.theme-prime option { background: var(--pv-surface-2); color: var(--pv-text); }
+/* Status selects carry their own colours (e.g. mentor status) */
+body.theme-prime select.bg-emerald-50 { background-color: var(--pv-green-bg) !important; color: var(--pv-green) !important; }
+body.theme-prime select.bg-amber-50 { background-color: var(--pv-amber-bg) !important; color: var(--pv-amber) !important; }
+body.theme-prime select.bg-red-50 { background-color: var(--pv-red-bg) !important; color: var(--pv-red) !important; }
+
+/* ---------- tables ---------- */
+body.theme-prime thead tr { background-color: var(--pv-surface-2) !important; color: var(--pv-text-4) !important; }
+body.theme-prime tbody tr:hover { background-color: rgba(255, 255, 255, .025); }
+
+/* ---------- cards: slight lift on hover, like a streaming tile ---------- */
+body.theme-prime #kpi-grid > div { transition: transform .15s, border-color .15s; }
+body.theme-prime #kpi-grid > div:hover { transform: translateY(-2px); border-color: var(--pv-accent) !important; }
+
+/* ---------- scrollbars ---------- */
+body.theme-prime ::-webkit-scrollbar { width: 10px; height: 10px; }
+body.theme-prime ::-webkit-scrollbar-track { background: var(--pv-bg); }
+body.theme-prime ::-webkit-scrollbar-thumb { background: var(--pv-border-strong); border-radius: 10px; border: 2px solid var(--pv-bg); }
+
+/* ---------- phone layout (overrides mobile.css colours) ---------- */
+body.theme-prime #mobile-nav { background-color: var(--pv-deep) !important; border-color: var(--pv-border) !important; }
+body.theme-prime .mnav-btn { color: var(--pv-muted); }
+body.theme-prime .mnav-btn.active { color: var(--pv-accent-text); }
+body.theme-prime .msheet-btn { color: var(--pv-text-2); }
+body.theme-prime .msheet-btn:active { background: var(--pv-surface-3); }
+@media (max-width: 767px) {
+  body.theme-prime #app-shell table tbody { background: transparent !important; }
+  body.theme-prime #app-shell table tbody tr { background: var(--pv-surface-2) !important; border-color: var(--pv-border) !important; box-shadow: none !important; }
+  body.theme-prime #app-shell table td::before { color: var(--pv-muted); }
+  body.theme-prime #app-shell table td:first-child { color: var(--pv-text) !important; border-bottom-color: var(--pv-border) !important; }
+}
+
+/* ---------- notification bell ---------- */
+.nb-wrap { position: relative; }
+.nb-btn { position: relative; width: 40px; height: 40px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--pv-surface-2, #1e3a8a); border: 1px solid var(--pv-border-strong, #1d4ed8); color: #fff; }
+.nb-btn:hover { border-color: var(--pv-accent, #60a5fa); }
+.nb-btn svg { width: 20px; height: 20px; }
+.nb-badge { position: absolute; top: -4px; right: -4px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px;
+  background: #e5484d; color: #fff; font-size: 11px; font-weight: 700; line-height: 19px; text-align: center; border: 2px solid var(--pv-deep, #172554); }
+.nb-badge.hidden { display: none; }
+.nb-btn.has-new svg { animation: nbRing 1.2s ease-in-out 1; transform-origin: 50% 10%; }
+@keyframes nbRing { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); } 45% { transform: rotate(8deg); } 60% { transform: rotate(-5deg); } }
+.nb-panel { position: absolute; right: 0; top: 48px; width: 400px; max-width: calc(100vw - 24px); max-height: 70vh; overflow-y: auto; z-index: 60;
+  background: var(--pv-surface, #fff); border: 1px solid var(--pv-border, #e2e8f0); border-radius: 14px; box-shadow: 0 16px 40px rgba(0, 0, 0, .45); color: var(--pv-text-2, #0f172a); }
+@media (max-width: 767px) {
+  .nb-panel { position: fixed; left: 12px; right: 12px; top: calc(64px + env(safe-area-inset-top)); width: auto; max-height: calc(100vh - 160px); }
+}
+.nb-item { display: flex; gap: 10px; padding: 11px 14px; border-top: 1px solid var(--pv-border, #e2e8f0); cursor: pointer; }
+.nb-item:hover { background: var(--pv-surface-3, #f8fafc); }
+.nb-item.unread { background: rgba(0, 168, 225, .07); }
+.nb-item.unread .nb-title::after { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 99px; background: var(--pv-accent, #2563eb); margin-left: 6px; vertical-align: middle; }
+.nb-ico { flex: 0 0 30px; height: 30px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 15px; }
+.nb-ico.high { background: rgba(255, 99, 99, .16); }
+.nb-ico.med { background: rgba(255, 200, 87, .16); }
+.nb-ico.info { background: rgba(0, 168, 225, .16); }
+.nb-title { font-size: 13px; font-weight: 600; color: var(--pv-text, #0f172a); }
+.nb-text { font-size: 12px; color: var(--pv-text-4, #475569); margin-top: 2px; line-height: 1.35; }
+.nb-when { font-size: 11px; color: var(--pv-muted, #64748b); margin-top: 3px; }
