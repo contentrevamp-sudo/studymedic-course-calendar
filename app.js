@@ -529,6 +529,10 @@ function renderBatchesTable() {
           ${pend > 0 && !dropped ? `<span class="ml-2 text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">${pend} pending</span>` : ''}
         </td>
         <td class="py-3.5 px-4 text-right whitespace-nowrap">
+          <span class="inline-flex mr-1 rounded-lg border border-slate-300 overflow-hidden align-middle" title="Download the course calendar">
+            <button onclick="downloadCourseCalendarPdf('${esc(b.id)}')" class="px-2 py-1.5 hover:bg-slate-100 text-slate-700 text-xs font-semibold">⬇ PDF</button>
+            <button onclick="downloadCourseCalendarExcel('${esc(b.id)}')" class="px-2 py-1.5 border-l border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold">Excel</button>
+          </span>
           ${typeof canEditBatch === 'function' && canEditBatch(b) ? `<button onclick="openEditBatch('${esc(b.id)}')" class="px-3 py-1.5 mr-1 border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg">✎ Edit</button>` : ''}
           <button onclick="openBatchWorkspace('${esc(b.id)}')" class="px-3 py-1.5 bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold rounded-lg">
             Open Schedule &rarr;

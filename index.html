@@ -408,6 +408,11 @@
           <div class="flex flex-wrap items-center gap-3 mt-2">
             <h2 id="ws-batch-name" class="text-2xl font-bold">Batch Name</h2>
             <button id="ws-edit-batch" type="button" onclick="openEditBatch(activeBatch.id)" class="hidden px-3 py-1.5 bg-white/10 hover:bg-white/20 border border-white/30 rounded-lg text-xs font-semibold">✎ Edit batch</button>
+            <span class="inline-flex items-center gap-1 text-xs">
+              <span class="text-blue-200 font-semibold mr-0.5">⬇ Course calendar:</span>
+              <button type="button" onclick="downloadCourseCalendarPdf(activeBatch.id)" class="px-2.5 py-1.5 bg-white/10 hover:bg-white/20 border border-white/30 rounded-lg font-semibold">PDF</button>
+              <button type="button" onclick="downloadCourseCalendarExcel(activeBatch.id)" class="px-2.5 py-1.5 bg-white/10 hover:bg-white/20 border border-white/30 rounded-lg font-semibold">Excel</button>
+            </span>
           </div>
           <p id="ws-batch-saved" class="hidden mt-2 text-xs font-semibold text-emerald-200"></p>
           <div id="ws-key-dates" class="flex flex-wrap gap-2 mt-2"></div>
@@ -659,6 +664,7 @@
   <script src="batches-admin.js"></script>
   <script src="catalog-admin.js"></script>
   <script src="reports.js"></script>
+  <script src="coursecal.js"></script>
   <script src="notifications.js"></script>
   <script src="theme-toggle.js"></script>
   <script src="mobile.js"></script>
