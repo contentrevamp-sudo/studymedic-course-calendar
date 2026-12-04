@@ -1035,7 +1035,7 @@ function renderSessionRows(sessions) {
       mNames = s.mentor_ids.map(id => allMentorsCache.find(m => m.id === id)?.name || 'Doctor').join(', ');
     }
     return `
-      <tr class="${s.id === editingSessionId ? 'bg-amber-50' : 'hover:bg-slate-50'}">
+      <tr data-sid="${esc(s.id)}" class="${s.id === editingSessionId ? 'bg-amber-50' : 'hover:bg-slate-50'}">
         <td class="py-3 px-4 font-mono text-xs">${esc(s.sl_no)}</td>
         <td class="py-3 px-4 whitespace-nowrap">${esc(s.session_date)}</td>
         <td class="py-3 px-4">${esc(s.session_month)}</td>
