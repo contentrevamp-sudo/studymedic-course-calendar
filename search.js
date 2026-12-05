@@ -63,7 +63,7 @@ function srchBuildIndex() {
     ['Calendar', 'calendar month week', go('calendar'), true],
     ['Mentor Report', 'report mentor hours workload', go('report'), true],
     ['Streams', 'streams owners key dates', go('streams'), true],
-    ['Management Reports', 'management reports analytics excel pdf', go('mgmt'), isMgr],
+    ['Management Reports', 'management reports analytics excel pdf', go('mgmt'), isMgr || (currentUser && currentUser.role === 'Manager')],
     ['Activity Log', 'activity log history audit changes', go('activity'), isAdmin],
     ['+ Create New Batch', 'create new batch add', () => openNewBatchView(), typeof userCanCreateBatch !== 'function' || userCanCreateBatch()],
     ['+ Add Mentor', 'add new mentor', () => openNewMentor(), isMgr],

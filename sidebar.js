@@ -35,7 +35,7 @@ function sbMark(tab, crumb, title) {
 // Role-based links, user card; called when the app opens.
 function sbInit() {
   if (!currentUser) return;
-  const mgr = ['SuperAdmin', 'TeamLead'].includes(currentUser.role), admin = currentUser.role === 'SuperAdmin';
+  const mgr = ['SuperAdmin', 'TeamLead', 'Manager'].includes(currentUser.role), admin = currentUser.role === 'SuperAdmin';
   document.getElementById('sb-mgmt').classList.toggle('hidden', !mgr);
   document.getElementById('sb-activity').classList.toggle('hidden', !admin);
   document.getElementById('sb-admin-sec').classList.toggle('hidden', !admin);

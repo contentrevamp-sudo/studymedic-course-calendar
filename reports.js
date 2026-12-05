@@ -35,7 +35,7 @@ const RPT_BUCKETS = [
 const rptState = { report: 'summary', preset: 'this_month', from: '', to: '', course: 'ALL', stream: 'ALL', coord: 'ALL', tl: 'ALL', stage: 'ALL',
                    showIdle: true, regLimit: 300, log: null, logKey: '' };
 
-const canSeeReports = () => currentUser && ['SuperAdmin', 'TeamLead'].includes(currentUser.role);
+const canSeeReports = () => currentUser && ['SuperAdmin', 'TeamLead', 'Manager'].includes(currentUser.role);
 
 // ---------- dates ----------
 const rIso = d => localDateStr(d);

@@ -8,7 +8,9 @@
 let myState = { who: null, days: 14, batchFilter: 'active', defaultDone: false };
 
 const myEsc = s => (typeof esc === 'function' ? esc(s) : String(s ?? ''));
-const myCanViewOthers = () => currentUser && ['SuperAdmin', 'TeamLead'].includes(currentUser.role);
+const myCanViewOthers = () => currentUser && ['SuperAdmin', 'TeamLead', 'Manager'].includes(currentUser.role);
+// A Manager's own dashboard covers every batch.
+const myIsAllView = who => currentUser && currentUser.role === 'Manager' && who === currentUser.user_id;
 const myNowMin = () => Date.now() / 60000;
 const myEnded = s => { const [, e] = sessionUtcRange(s.session_date, s.start_time, s.end_time, s.timezone); return e <= myNowMin(); };
 const myMentors = s => s.is_tbc || !(s.mentor_ids || []).length ? '' :
@@ -28,8 +30,9 @@ const myStatusPill = s => {
 function myData() {
   const who = myState.who || currentUser.user_id;
   const roleOf = b => [b.coordinator_id === who && 'Coordinator', b.team_lead_id === who && 'Team Lead'].filter(Boolean).join(' & ');
-  const batches = allBatchesCache.filter(b => b.coordinator_id === who || b.team_lead_id === who)
-    .map(b => ({ b, role: roleOf(b), stage: batchStage(b) }));
+  const all = myIsAllView(who);
+  const batches = allBatchesCache.filter(b => all || b.coordinator_id === who || b.team_lead_id === who)
+    .map(b => ({ b, role: all ? [b.coordinator_id && `Coord: ${(staffCache.find(u => u.user_id === b.coordinator_id) || {}).full_name || b.coordinator_id}`, b.team_lead_id && `TL: ${(staffCache.find(u => u.user_id === b.team_lead_id) || {}).full_name || b.team_lead_id}`].filter(Boolean).join(' · ') || 'No coordinator yet' : roleOf(b), stage: batchStage(b) }));
   const ids = new Set(batches.map(x => x.b.id));
   const byId = new Map(batches.map(x => [x.b.id, x.b]));
   const sessions = allSessionsCache.filter(s => ids.has(s.batch_id))
@@ -54,12 +57,12 @@ function renderMyDashboard() {
   const person = who === currentUser.user_id ? currentUser.full_name : (staffCache.find(u => u.user_id === who) || {}).full_name || who;
 
   // ---- header + person picker
-  const team = staffCache.filter(u => u.is_active !== false && ['Coordinator', 'TeamLead', 'SuperAdmin'].includes(u.role))
+  const team = staffCache.filter(u => u.is_active !== false && ['Coordinator', 'TeamLead', 'SuperAdmin', 'Manager'].includes(u.role))
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
   const picker = myCanViewOthers() ? `
     <label class="text-xs font-semibold text-slate-500">Viewing
       <select onchange="myState.who = this.value; renderMyDashboard()" class="ml-1 border border-slate-300 rounded-lg px-2 py-1.5 text-sm text-slate-800">
-        <option value="${myEsc(currentUser.user_id)}">Me (${myEsc(currentUser.full_name)})</option>
+        <option value="${myEsc(currentUser.user_id)}">${myIsAllView(currentUser.user_id) ? 'All batches (whole team)' : `Me (${myEsc(currentUser.full_name)})`}</option>
         ${team.filter(u => u.user_id !== currentUser.user_id).map(u => `<option value="${myEsc(u.user_id)}" ${u.user_id === who ? 'selected' : ''}>${myEsc(u.full_name)} · ${myEsc(u.role === 'TeamLead' ? 'Team Lead' : u.role)}</option>`).join('')}
       </select></label>` : '';
 
@@ -154,8 +157,8 @@ function renderMyDashboard() {
 
   box.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-      <div><h2 class="text-lg font-bold text-slate-800">My Dashboard — ${myEsc(person)}</h2>
-        <p class="text-xs text-slate-500">Batches where ${who === currentUser.user_id ? 'you are' : 'they are'} the Coordinator or Team Lead · updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p></div>
+      <div><h2 class="text-lg font-bold text-slate-800">${myIsAllView(who) ? 'Team Dashboard — all batches' : `My Dashboard — ${myEsc(person)}`}</h2>
+        <p class="text-xs text-slate-500">${myIsAllView(who) ? 'Every batch in the app' : `Batches where ${who === currentUser.user_id ? 'you are' : 'they are'} the Coordinator or Team Lead`} · updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p></div>
       ${picker}</div>
 
     <div class="grid grid-cols-2 lg:grid-cols-6 gap-3 mb-5">
@@ -187,7 +190,7 @@ function renderMyDashboard() {
 
     <section id="my-batches" class="mb-5">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <h3 class="font-bold text-slate-800">📚 My batches <span class="text-sm font-normal text-slate-500">(${batches.length})</span></h3>
+        <h3 class="font-bold text-slate-800">📚 ${myIsAllView(who) ? 'All batches' : 'My batches'} <span class="text-sm font-normal text-slate-500">(${batches.length})</span></h3>
         <div class="flex flex-wrap gap-1">${pill('active', 'Running & upcoming')}${pill('Running', 'Running')}${pill('Upcoming', 'Upcoming')}${pill('Completed', 'Completed / dropped')}${pill('all', 'All')}</div>
       </div>
       ${shown.length ? `<div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">${shown.map(card).join('')}</div>` : '<p class="text-sm text-slate-500 bg-white rounded-xl border border-slate-200 p-6 text-center">No batches in this group.</p>'}
@@ -207,7 +210,7 @@ function renderMyDashboard() {
 // open it automatically for anyone who has batches of their own.
 function myAfterHomeLoad() {
   if (!currentUser) return;
-  const mine = allBatchesCache.some(b => b.coordinator_id === currentUser.user_id || b.team_lead_id === currentUser.user_id);
+  const mine = currentUser.role === 'Manager' || allBatchesCache.some(b => b.coordinator_id === currentUser.user_id || b.team_lead_id === currentUser.user_id);
   if (!myState.defaultDone) {
     myState.defaultDone = true;
     if (mine && activeHomeTab === 'batches') switchHomeTab('my');

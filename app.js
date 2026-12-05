@@ -405,6 +405,7 @@ function enterApp() {
     document.getElementById('btn-tab-add-mentor').classList.remove('hidden');
     document.getElementById('tab-btn-mgmt').classList.remove('hidden');
   }
+  if (currentUser.role === 'Manager') document.getElementById('tab-btn-mgmt').classList.remove('hidden');
   if (currentUser.role === 'SuperAdmin') {
     document.getElementById('btn-admin-users').classList.remove('hidden');
     document.getElementById('tab-btn-activity').classList.remove('hidden');
@@ -1094,7 +1095,8 @@ async function openUsersModal() {
       <div>
         <p class="font-semibold">${esc(u.full_name)} <span class="text-xs font-mono text-blue-800">(${esc(u.user_id)})</span></p>
         <p class="text-xs text-slate-500">Role: ${esc(u.role)} • Courses: ${Array.isArray(u.assigned_courses) && u.assigned_courses.length ? esc(u.assigned_courses.join(', ')) : 'All'}</p>
-        ${u.role === 'SuperAdmin' ? '<p class="text-xs text-emerald-700 mt-1">Can create and edit all batches</p>' : `
+        ${u.role === 'SuperAdmin' ? '<p class="text-xs text-emerald-700 mt-1">Can create and edit all batches</p>' :
+          u.role === 'Manager' ? '<p class="text-xs text-blue-700 mt-1">Sees every batch, session and report; can\'t change anything</p>' : `
         <div class="flex flex-wrap gap-x-4 gap-y-1 mt-1.5">
           <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
             <input type="checkbox" class="h-4 w-4" ${u.can_create_batch ? 'checked' : ''} onchange="setUserBatchPermission('${esc(u.id)}', this.closest('div'))" data-perm="create"> Can create batches</label>

@@ -46,7 +46,7 @@ function openMobileMenu() {
   const admin = typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'SuperAdmin';
   const manager = admin || (typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'TeamLead');
   document.getElementById('msheet-admin-mentors').classList.toggle('hidden', !manager);
-  document.getElementById('msheet-mgmt').classList.toggle('hidden', !manager);
+  document.getElementById('msheet-mgmt').classList.toggle('hidden', !(manager || (currentUser && currentUser.role === 'Manager')));
   document.getElementById('msheet-admin-users').classList.toggle('hidden', !admin);
   document.getElementById('msheet-activity').classList.toggle('hidden', !admin);
   updateInstallOptions();
