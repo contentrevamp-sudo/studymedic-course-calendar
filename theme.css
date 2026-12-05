@@ -287,3 +287,6 @@ body.theme-prime .my-tone-indigo { color: #a5b4fc; }
 body.theme-prime .my-tone-red    { color: #fca5a5; border-color: #7f1d1d; }
 body.theme-prime .my-tone-amber  { color: #fcd34d; border-color: #78350f; }
 body.theme-prime .my-tone-grey   { color: var(--pv-text-3, #aab7c4); }
+
+/* Accounts without the 'create batches' permission (Manage Users) */
+body.no-create-batch .create-batch-btn { display: none !important; }

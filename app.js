@@ -325,6 +325,10 @@ async function saveCatalogAdd() {
 }
 
 async function openNewBatchView() {
+  if (typeof userCanCreateBatch === 'function' && !userCanCreateBatch()) {
+    alert('Your account does not have permission to create batches. Ask a SuperAdmin to allow it in Manage Users.');
+    return;
+  }
   closeCatalogAdd();
   if (typeof nbKdReset === 'function') nbKdReset();
   await loadCatalog();
@@ -405,6 +409,7 @@ function enterApp() {
     document.getElementById('btn-admin-users').classList.remove('hidden');
     document.getElementById('tab-btn-activity').classList.remove('hidden');
   }
+  if (typeof applyBatchPermissions === 'function') applyBatchPermissions();
   showView('view-home');
   loadCatalog().then(() => populateCourseDropdowns());
 }
@@ -504,7 +509,7 @@ function renderBatchesTable() {
     .filter(b => batchStageFilter === 'all' || batchStage(b) === batchStageFilter)
     .map((b, i) => ({ b, i })).sort((x, y) => order[batchStage(x.b)] - order[batchStage(y.b)] || x.i - y.i).map(x => x.b);
   if (dashBatches.length === 0) {
-    bTbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-500">No batches found. Click <b>+ Create New Batch</b> to get started.</td></tr>`;
+    bTbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-500">No batches found.</td></tr>`;
     return;
   }
   if (!rows.length) {
@@ -560,6 +565,7 @@ async function loadHomeDashboard() {
   allSessionsCache = sRes.data || [];
   allMentorsCache = mRes.data || [];
   refreshMentorCourseFilter();
+  if (typeof refreshMyPermissions === 'function') refreshMyPermissions();
 
   if (currentUser.role === 'Coordinator' && currentUser.assigned_courses.length > 0) {
     batches = batches.filter(b =>
@@ -868,7 +874,7 @@ function setSessionFormMode(session) {
 }
 
 // Sessions can be added/changed by whoever can edit the batch (database rule 010).
-const canEditActiveBatch = () => typeof canEditBatch !== 'function' || canEditBatch(activeBatch);
+const canEditActiveBatch = () => typeof canEditBatchSessions !== 'function' || canEditBatchSessions(activeBatch);
 const NO_SESSION_RIGHTS = 'You can only add or change sessions in batches you created or in your assigned courses. Ask a Team Lead or SuperAdmin.';
 const sessionWriteError = err => /row-level security|permission/i.test(err?.message || '') ? NO_SESSION_RIGHTS : err?.message;
 
@@ -1086,6 +1092,14 @@ async function openUsersModal() {
       <div>
         <p class="font-semibold">${esc(u.full_name)} <span class="text-xs font-mono text-blue-800">(${esc(u.user_id)})</span></p>
         <p class="text-xs text-slate-500">Role: ${esc(u.role)} • Courses: ${Array.isArray(u.assigned_courses) && u.assigned_courses.length ? esc(u.assigned_courses.join(', ')) : 'All'}</p>
+        ${u.role === 'SuperAdmin' ? '<p class="text-xs text-emerald-700 mt-1">Can create and edit all batches</p>' : `
+        <div class="flex flex-wrap gap-x-4 gap-y-1 mt-1.5">
+          <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+            <input type="checkbox" class="h-4 w-4" ${u.can_create_batch ? 'checked' : ''} onchange="setUserBatchPermission('${esc(u.id)}', this.closest('div'))" data-perm="create"> Can create batches</label>
+          <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+            <input type="checkbox" class="h-4 w-4" ${u.can_edit_batch ? 'checked' : ''} onchange="setUserBatchPermission('${esc(u.id)}', this.closest('div'))" data-perm="edit"> Can edit batches</label>
+          <span class="perm-status text-xs"></span>
+        </div>`}
       </div>
       ${u.id !== currentUser.id ? `
         <div class="flex gap-2 shrink-0">
@@ -1117,6 +1131,17 @@ document.getElementById('create-user-form').addEventListener('submit', async (e)
   e.target.reset();
   openUsersModal();
 });
+
+async function setUserBatchPermission(id, box) {
+  const create = box.querySelector('[data-perm="create"]').checked;
+  const edit = box.querySelector('[data-perm="edit"]').checked;
+  const st = box.querySelector('.perm-status');
+  st.className = 'perm-status text-xs text-slate-500'; st.textContent = 'Saving…';
+  const { error } = await db.rpc('admin_set_user_permissions', { p_id: id, p_can_create: create, p_can_edit: edit });
+  if (error) { st.className = 'perm-status text-xs font-semibold text-red-700'; st.textContent = error.message; return; }
+  st.className = 'perm-status text-xs font-semibold text-emerald-700'; st.textContent = '✓ Saved';
+  setTimeout(() => { if (st.textContent === '✓ Saved') st.textContent = ''; }, 2500);
+}
 
 async function toggleUserActive(id, current) {
   const { error } = await db.rpc('admin_set_user_active', { p_id: id, p_active: !current });

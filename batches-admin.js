@@ -10,10 +10,33 @@ const BATCH_STATUSES = ['Upcoming', 'In-Progress', 'Completed', 'Dropped'];
 const BATCH_STATUS_LABELS = { 'Upcoming': 'Upcoming', 'In-Progress': 'Running (In-Progress)', 'Completed': 'Completed', 'Dropped': 'Dropped' };
 const beState = { id: null, orig: null, f: null, autoName: true, err: '', busy: false, cancelSessions: true };
 
-function canEditBatch(b) {
+// Whose batch it is (also decides who may add / change its sessions).
+function canEditBatchSessions(b) {
   if (!currentUser || !b) return false;
   if (['SuperAdmin', 'TeamLead'].includes(currentUser.role)) return true;
   return b.coordinator_id === currentUser.user_id || (currentUser.assigned_courses || []).includes(b.course_name);
+}
+// Permissions the SuperAdmin sets per user in Manage Users (blank = the role's default).
+const userCanCreateBatch = () => !!currentUser && (currentUser.role === 'SuperAdmin' ||
+  (currentUser.can_create_batch ?? currentUser.role === 'TeamLead'));
+const userCanEditBatches = () => !!currentUser && (currentUser.role === 'SuperAdmin' || (currentUser.can_edit_batch ?? true));
+// Edit batch (details): needs the edit permission and the batch has to be theirs.
+function canEditBatch(b) { return userCanEditBatches() && canEditBatchSessions(b); }
+
+// Show or hide "Create New Batch" everywhere, then refresh the permissions from the server.
+function applyBatchPermissions() {
+  document.body.classList.toggle('no-create-batch', !userCanCreateBatch());
+}
+async function refreshMyPermissions() {
+  if (!currentUser || !db) return;
+  const { data, error } = await db.rpc('app_my_permissions');
+  if (error || !data) return;
+  const changed = currentUser.can_create_batch !== data.can_create_batch || currentUser.can_edit_batch !== data.can_edit_batch;
+  currentUser.can_create_batch = data.can_create_batch;
+  currentUser.can_edit_batch = data.can_edit_batch;
+  try { localStorage.setItem('sm_current_user', JSON.stringify(currentUser)); } catch (_) {}
+  applyBatchPermissions();
+  if (changed && typeof renderBatchesTable === 'function') renderBatchesTable();
 }
 const canReassignBatchOwners = () => currentUser && ['SuperAdmin', 'TeamLead'].includes(currentUser.role);
 
@@ -38,6 +61,7 @@ function parseBatchTag(b) {
 function openEditBatch(batchId) {
   const b = allBatchesCache.find(x => x.id === batchId) || (typeof activeBatch !== 'undefined' && activeBatch && activeBatch.id === batchId ? activeBatch : null);
   if (!b) return alert('Batch not found. Please reload the page.');
+  if (!userCanEditBatches()) return alert('Your account does not have permission to edit batches. Ask a SuperAdmin.');
   if (!canEditBatch(b)) return alert('You can edit only your own batches or batches in your assigned courses.');
   const tag = parseBatchTag(b);
   beState.id = b.id;

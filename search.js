@@ -65,7 +65,7 @@ function srchBuildIndex() {
     ['Streams', 'streams owners key dates', go('streams'), true],
     ['Management Reports', 'management reports analytics excel pdf', go('mgmt'), isMgr],
     ['Activity Log', 'activity log history audit changes', go('activity'), isAdmin],
-    ['+ Create New Batch', 'create new batch add', () => openNewBatchView(), true],
+    ['+ Create New Batch', 'create new batch add', () => openNewBatchView(), typeof userCanCreateBatch !== 'function' || userCanCreateBatch()],
     ['+ Add Mentor', 'add new mentor', () => openNewMentor(), isMgr],
     ['Manage Users', 'users staff accounts passwords', () => openUsersModal(), isAdmin],
     ['Switch dark / light mode', 'dark light theme mode', () => toggleTheme(), true],
