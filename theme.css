@@ -271,3 +271,19 @@ tr.srch-flash > td { animation: srchFlash 2.6s ease-out; }
   .srch-box { max-height: 100vh; height: 100%; border-radius: 0; }
   .srch-foot { display: none; }
 }
+
+/* ---------- My Dashboard (my.js) ---------- */
+.my-tile { background: #fff; }
+.my-tone-blue   { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
+.my-tone-green  { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+.my-tone-indigo { background: #eef2ff; border-color: #c7d2fe; color: #3730a3; }
+.my-tone-red    { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+.my-tone-amber  { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.my-tone-grey   { background: #f8fafc; border-color: #e2e8f0; color: #475569; }
+body.theme-prime .my-tile { background: var(--pv-surface-2, #1a242f); border-color: var(--pv-border, #2b3a4a); }
+body.theme-prime .my-tone-blue   { color: #93c5fd; }
+body.theme-prime .my-tone-green  { color: #6ee7b7; }
+body.theme-prime .my-tone-indigo { color: #a5b4fc; }
+body.theme-prime .my-tone-red    { color: #fca5a5; border-color: #7f1d1d; }
+body.theme-prime .my-tone-amber  { color: #fcd34d; border-color: #78350f; }
+body.theme-prime .my-tone-grey   { color: var(--pv-text-3, #aab7c4); }

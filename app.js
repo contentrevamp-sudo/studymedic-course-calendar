@@ -415,7 +415,7 @@ function showView(viewId) {
   if (viewId === 'view-home') loadHomeDashboard();
 }
 
-const HOME_TABS = ['batches', 'mentors', 'today', 'calendar', 'report', 'streams', 'mgmt', 'activity'];
+const HOME_TABS = ['my', 'batches', 'mentors', 'today', 'calendar', 'report', 'streams', 'mgmt', 'activity'];
 let activeHomeTab = 'batches';
 
 function switchHomeTab(tab) {
@@ -588,7 +588,10 @@ async function loadHomeDashboard() {
   renderBatchesTable();
 
   renderMentorOccupancyTable();
-  if (typeof loadExtraData === 'function') loadExtraData().then(() => renderExtraTab(activeHomeTab));
+  if (typeof loadExtraData === 'function') loadExtraData().then(() => {
+    renderExtraTab(activeHomeTab);
+    if (typeof myAfterHomeLoad === 'function') myAfterHomeLoad();   // opens "My Dashboard" on first load if the user has batches
+  });
 
   const tDiv = document.getElementById('today-list');
   if (todayList.length === 0) {

@@ -2,8 +2,8 @@
 // Network first: the app always loads the newest version when online.
 // The saved copy of the page and scripts is used only when the phone is offline.
 // Database calls (Supabase) are never cached.
-const CACHE = 'sm-calendar-v13';
-const SHELL = ['/', '/app.js', '/modules.js', '/mentors-admin.js', '/batches-admin.js', '/catalog-admin.js', '/reports.js', '/coursecal.js', '/search.js', '/notifications.js', '/theme-toggle.js', '/theme.css', '/mobile.js', '/mobile.css', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/logo-header.png', '/icons/logo-full.png', '/icons/favicon-32.png'];
+const CACHE = 'sm-calendar-v14';
+const SHELL = ['/', '/app.js', '/modules.js', '/mentors-admin.js', '/batches-admin.js', '/catalog-admin.js', '/reports.js', '/coursecal.js', '/search.js', '/my.js', '/notifications.js', '/theme-toggle.js', '/theme.css', '/mobile.js', '/mobile.css', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/logo-header.png', '/icons/logo-full.png', '/icons/favicon-32.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

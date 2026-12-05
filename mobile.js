@@ -5,7 +5,7 @@
 
 const isPhone = () => window.matchMedia('(max-width: 767px)').matches;
 const TAB_TITLES = {
-  batches: 'Course Batches', mentors: 'Mentor Occupancy', today: "Today's Live Classes",
+  my: 'My Dashboard', batches: 'Course Batches', mentors: 'Mentor Occupancy', today: "Today's Live Classes",
   calendar: 'Calendar', report: 'Mentor Assignment Report', streams: 'Streams, Owners & Key Dates',
   activity: 'Activity Log',
   mgmt: 'Management Reports'
@@ -15,7 +15,7 @@ const TAB_TITLES = {
 function syncMobileNav(tab) {
   document.querySelectorAll('#mobile-nav .mnav-btn').forEach(b => {
     const t = b.dataset.tab;
-    const on = t === tab || (t === 'more' && ['mentors', 'streams', 'activity', 'mgmt'].includes(tab));
+    const on = t === tab || (t === 'more' && ['mentors', 'streams', 'activity', 'mgmt', 'report'].includes(tab));
     b.classList.toggle('active', on);
   });
   const title = document.getElementById('mobile-tab-title');

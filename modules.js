@@ -27,7 +27,8 @@ async function loadExtraData() {
 }
 
 function renderExtraTab(tab) {
-  if (tab === 'calendar') renderCalendar();
+  if (tab === 'my' && typeof renderMyDashboard === 'function') renderMyDashboard();
+  else if (tab === 'calendar') renderCalendar();
   else if (tab === 'report') renderMentorReport();
   else if (tab === 'streams') renderStreamsTab();
   else if (tab === 'activity') renderActivityTab();

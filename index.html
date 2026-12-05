@@ -148,6 +148,9 @@
 
       <!-- Tabs -->
       <div id="home-tabs-bar" class="hidden md:flex gap-1 border-b border-slate-200 overflow-x-auto whitespace-nowrap">
+        <button onclick="switchHomeTab('my')" id="tab-btn-my" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+          ⭐ My Dashboard
+        </button>
         <button onclick="switchHomeTab('batches')" id="tab-btn-batches" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-blue-900 text-blue-900">
           Course Batches
         </button>
@@ -175,6 +178,8 @@
       </div>
 
       <!-- Tab 1: Batches Table -->
+      <div id="home-tab-my" class="hidden"></div>
+
       <div id="home-tab-batches" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
           <div id="batch-stage-bar" class="flex flex-wrap gap-2" role="group" aria-label="Filter batches by stage"></div>
@@ -568,10 +573,10 @@
   <!-- ==================== MOBILE: BOTTOM NAV + MENU ==================== -->
   <nav id="mobile-nav" class="hidden md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.06)]">
     <div class="grid grid-cols-5">
+      <button type="button" data-tab="my" onclick="mobileGo('my')" class="mnav-btn"><span class="mnav-ico">⭐</span><span>Mine</span></button>
       <button type="button" data-tab="today" onclick="mobileGo('today')" class="mnav-btn"><span class="mnav-ico">📍</span><span>Today</span></button>
       <button type="button" data-tab="batches" onclick="mobileGo('batches')" class="mnav-btn"><span class="mnav-ico">📚</span><span>Batches</span></button>
       <button type="button" data-tab="calendar" onclick="mobileGo('calendar')" class="mnav-btn"><span class="mnav-ico">🗓️</span><span>Calendar</span></button>
-      <button type="button" data-tab="report" onclick="mobileGo('report')" class="mnav-btn"><span class="mnav-ico">📊</span><span>Report</span></button>
       <button type="button" data-tab="more" onclick="openMobileMenu()" class="mnav-btn"><span class="mnav-ico">☰</span><span>More</span></button>
     </div>
   </nav>
@@ -584,6 +589,7 @@
       <p id="mobile-menu-user" class="text-xs text-slate-500 px-2 pb-2"></p>
       <button type="button" onclick="closeMobileMenu(); openNewBatchView()" class="msheet-btn text-emerald-700 font-bold">＋ Create New Batch</button>
       <button type="button" onclick="mobileGo('mentors')" class="msheet-btn">👩‍⚕️ Mentor Occupancy &amp; Availability</button>
+      <button type="button" onclick="mobileGo('report')" class="msheet-btn">📊 Mentor Assignment Report</button>
       <button type="button" onclick="mobileGo('streams')" class="msheet-btn">🧭 Streams, Owners &amp; Key Dates</button>
       <button type="button" id="msheet-admin-mentors" onclick="closeMobileMenu(); openNewMentor()" class="hidden msheet-btn">＋ Add Mentor</button>
       <button type="button" id="msheet-admin-users" onclick="closeMobileMenu(); openUsersModal()" class="hidden msheet-btn">👥 Manage Users</button>
@@ -685,6 +691,7 @@
   <script src="reports.js"></script>
   <script src="coursecal.js"></script>
   <script src="search.js"></script>
+  <script src="my.js"></script>
   <script src="notifications.js"></script>
   <script src="theme-toggle.js"></script>
   <script src="mobile.js"></script>
