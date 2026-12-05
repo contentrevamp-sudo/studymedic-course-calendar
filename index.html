@@ -62,8 +62,47 @@
 
   <!-- ==================== 2. MAIN APPLICATION SHELL ==================== -->
   <div id="app-shell" class="hidden min-h-screen flex flex-col">
+  <!-- ==================== DESKTOP SIDEBAR (sidebar.js) ==================== -->
+  <aside id="sidebar" class="sb hidden md:flex" aria-label="Main navigation">
+    <div class="sb-brand">
+      <span class="sb-logo keep-white"><img src="/icons/logo-header.png" alt="StudyMEDIC" width="497" height="160" /></span>
+      <span class="sb-mark keep-white" aria-hidden="true"><img src="/icons/icon-192.png" alt="" /></span>
+      <button type="button" class="sb-collapse" onclick="sbToggleCollapse()" aria-label="Collapse sidebar" title="Collapse / expand sidebar"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+    </div>
+    <p class="sb-app">Course Calendar &amp; Scheduler</p>
+    <button type="button" class="sb-search" onclick="openSearch()" title="Search (Ctrl+K)"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="sb-label">Search</span><kbd class="sb-kbd">Ctrl K</kbd></button>
+    <button type="button" class="create-batch-btn sb-create" onclick="openNewBatchView()" title="Create New Batch"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="sb-label">Create New Batch</span></button>
+    <nav class="sb-nav">
+      <p class="sb-sec">Workspace</p>
+      <button type="button"  data-sbtab="my" onclick="sbGo('my')" class="sb-item " title="My Dashboard"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg><span class="sb-label">My Dashboard</span></button>
+      <button type="button"  data-sbtab="batches" onclick="sbGo('batches')" class="sb-item " title="Course Batches"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6.5A2.5 2.5 0 0 0 4 21.5"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H19"/></svg><span class="sb-label">Course Batches</span></button>
+      <button type="button"  data-sbtab="today" onclick="sbGo('today')" class="sb-item " title="Today's Live Classes"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="sb-label">Today's Live Classes</span></button>
+      <button type="button"  data-sbtab="calendar" onclick="sbGo('calendar')" class="sb-item " title="Calendar"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/></svg><span class="sb-label">Calendar</span></button>
+      <p class="sb-sec">Mentors</p>
+      <button type="button"  data-sbtab="mentors" onclick="sbGo('mentors')" class="sb-item " title="Mentor Occupancy"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="sb-label">Mentor Occupancy</span></button>
+      <button type="button"  data-sbtab="report" onclick="sbGo('report')" class="sb-item " title="Mentor Assignment Report"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15v2M11 11v6M15 7v10M19 12v5"/></svg><span class="sb-label">Mentor Assignment Report</span></button>
+      <button type="button" id="btn-admin-mentors" onclick="openNewMentor()" class="hidden sb-item" title="Add Mentor"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg><span class="sb-label">Add Mentor</span></button>
+      <p class="sb-sec">Planning</p>
+      <button type="button"  data-sbtab="streams" onclick="sbGo('streams')" class="sb-item " title="Streams, Owners &amp; Key Dates"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg><span class="sb-label">Streams, Owners &amp; Key Dates</span></button>
+      <button type="button" id="sb-mgmt" data-sbtab="mgmt" onclick="sbGo('mgmt')" class="sb-item hidden" title="Management Reports"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg><span class="sb-label">Management Reports</span></button>
+      <p id="sb-admin-sec" class="sb-sec hidden">Admin</p>
+      <button type="button" id="sb-activity" data-sbtab="activity" onclick="sbGo('activity')" class="sb-item hidden" title="Activity Log"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="sb-label">Activity Log</span></button>
+      <button type="button" id="btn-admin-users" onclick="openUsersModal()" class="hidden sb-item" title="Manage Users"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg><span class="sb-label">Manage Users</span></button>
+    </nav>
+    <div class="sb-foot">
+      <div class="sb-user"><span class="sb-avatar" id="sb-avatar">?</span>
+        <span class="sb-label sb-user-txt"><b id="sb-user-name">User</b><small id="sb-user-role"></small></span></div>
+      <div class="sb-foot-btns">
+        <button type="button" onclick="toggleTheme()" class="theme-toggle sb-mini" title="Dark / light mode"><span class="tt-ico" aria-hidden="true">🌙</span><span class="tt-txt sb-label">Dark mode</span></button>
+        <button type="button" onclick="openModal('modal-password')" class="sb-mini" title="Change Password"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></svg><span class="sb-label">Password</span></button>
+        <button type="button" onclick="handleLogout()" class="sb-mini sb-logout" title="Logout"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg><span class="sb-label">Logout</span></button>
+      </div>
+    </div>
+  </aside>
+
+
     <!-- Top Navbar -->
-    <header class="app-header bg-blue-950 text-white px-4 md:px-6 py-3 md:py-4 shadow-sm sticky top-0 md:static z-40">
+    <header class="app-header md:hidden bg-blue-950 text-white px-4 py-3 shadow-sm sticky top-0 z-40">
       <div class="max-w-7xl mx-auto flex flex-row items-center justify-between gap-3 md:gap-4">
         <div class="min-w-0 flex items-center gap-3">
           <span class="shrink-0 bg-white keep-white rounded-lg px-2 py-1 md:px-2.5 md:py-1.5 shadow-sm">
@@ -84,35 +123,22 @@
         <button type="button" onclick="openMobileMenu()" aria-label="Open menu" class="md:hidden shrink-0 w-10 h-10 rounded-lg bg-blue-900 border border-blue-700 flex items-center justify-center text-xl">☰</button>
         </div>
 
-        <div class="hidden md:flex flex-wrap items-center gap-2.5">
-          <button type="button" onclick="openSearch()" class="srch-btn" aria-label="Search (Ctrl+K)" title="Search batches, sessions, mentors… (Ctrl+K)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span><kbd class="srch-kbd">Ctrl K</kbd></button>
-          <button type="button" onclick="toggleTheme()" class="theme-toggle inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-blue-900 hover:bg-blue-800 border border-blue-700 text-xs font-semibold">
-            <span class="tt-ico" aria-hidden="true">🌙</span><span class="tt-txt">Dark mode</span></button>
-          <span class="nb-wrap mr-1"><button type="button" class="nb-btn" onclick="toggleNotifications(event)" aria-label="Notifications" aria-haspopup="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-            <span class="nb-badge hidden">0</span></button></span>
-          <button id="btn-admin-mentors" onclick="openNewMentor()" class="hidden px-3.5 py-2 bg-blue-900 hover:bg-blue-800 border border-blue-700 rounded-lg text-xs font-semibold">
-            + Add Mentor
-          </button>
-          <button id="btn-admin-users" onclick="openUsersModal()" class="hidden px-3.5 py-2 bg-blue-900 hover:bg-blue-800 border border-blue-700 rounded-lg text-xs font-semibold">
-            Manage Users
-          </button>
-          <button onclick="openNewBatchView()" class="create-batch-btn px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold shadow-sm">
-            + Create New Batch
-          </button>
-          <button onclick="openModal('modal-password')" class="px-3 py-2 bg-blue-900 hover:bg-blue-800 border border-blue-700 rounded-lg text-xs font-semibold">
-            Change Password
-          </button>
-          <button onclick="handleLogout()" class="px-3 py-2 bg-red-900/60 hover:bg-red-800 text-red-100 rounded-lg text-xs font-semibold">
-            Logout
-          </button>
-        </div>
       </div>
     </header>
 
+    <!-- Desktop top bar (sidebar.js keeps the title in step) -->
+    <div id="sb-topbar" class="sb-topbar hidden md:flex">
+      <div class="min-w-0"><p class="sb-crumb" id="sb-crumb">Course Calendar</p><h1 class="sb-title" id="sb-title">Dashboard</h1></div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="openSearch()" class="sb-top-search" title="Search (Ctrl+K)"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search batches, sessions, mentors…</span><kbd>Ctrl K</kbd></button>
+        <span class="nb-wrap"><button type="button" class="nb-btn" onclick="toggleNotifications(event)" aria-label="Notifications" aria-haspopup="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span class="nb-badge hidden">0</span></button></span>
+      </div>
+    </div>
+
     <!-- VIEW A: ROLE-BASED HOME DASHBOARD -->
-    <main id="view-home" class="max-w-7xl w-full mx-auto p-3 md:p-6 space-y-4 md:space-y-6">
+    <main id="view-home" class="w-full max-w-[1920px] mx-auto p-3 md:p-6 lg:px-8 space-y-4 md:space-y-6">
       <!-- Welcome greeting (filled by app.js) -->
       <div id="welcome-banner" class="flex items-center gap-3 md:gap-4 px-1">
         <span id="welcome-icon" class="text-3xl md:text-4xl leading-none" aria-hidden="true">👋</span>
@@ -147,7 +173,7 @@
       </div>
 
       <!-- Tabs -->
-      <div id="home-tabs-bar" class="hidden md:flex gap-1 border-b border-slate-200 overflow-x-auto whitespace-nowrap">
+      <div id="home-tabs-bar" class="hidden gap-1 border-b border-slate-200 overflow-x-auto whitespace-nowrap">
         <button onclick="switchHomeTab('my')" id="tab-btn-my" class="px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
           ⭐ My Dashboard
         </button>
@@ -399,7 +425,7 @@
     </section>
 
     <!-- VIEW C: BATCH SESSION SCHEDULE WORKSPACE (9 COLUMNS + STREAM-SPECIFIC MENTORS + CLASH BLOCKER) -->
-    <section id="view-batch-workspace" class="hidden max-w-7xl w-full mx-auto p-3 md:p-6 space-y-4 md:space-y-6">
+    <section id="view-batch-workspace" class="hidden w-full max-w-[1920px] mx-auto p-3 md:p-6 lg:px-8 space-y-4 md:space-y-6">
       <button onclick="showView('view-home')" class="text-sm font-medium text-slate-600 hover:text-slate-900 inline-block">
         &larr; Back to Home Dashboard
       </button>
@@ -692,6 +718,7 @@
   <script src="coursecal.js"></script>
   <script src="search.js"></script>
   <script src="my.js"></script>
+  <script src="sidebar.js"></script>
   <script src="notifications.js"></script>
   <script src="theme-toggle.js"></script>
   <script src="mobile.js"></script>
