@@ -393,3 +393,18 @@ body.theme-prime .sb-topbar .nb-badge { border-color: var(--pv-bg); }
 .sb-foot-btns .sb-label { display: none; }
 .sb-mini .tt-ico { font-size: 15px; line-height: 1; }
 body.sb-collapsed .sb-mini { flex: none; width: 100%; height: 34px; }
+
+/* ---------- Date picker (dateinput.js, flatpickr): DD-MMM-YYYY ---------- */
+.flatpickr-calendar { font-family: inherit; box-shadow: 0 12px 32px rgba(15,23,42,.22); border-radius: 12px; }
+.flatpickr-day.selected, .flatpickr-day.selected:hover { background: #1e3a8a; border-color: #1e3a8a; }
+.flatpickr-day.today { border-color: #38bdf8; }
+input.flatpickr-input[readonly] { cursor: pointer; background-color: inherit; }
+body.theme-prime .flatpickr-calendar { background: var(--pv-surface); border: 1px solid var(--pv-border); box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+body.theme-prime .flatpickr-calendar.arrowTop:after, body.theme-prime .flatpickr-calendar.arrowTop:before { border-bottom-color: var(--pv-surface); }
+body.theme-prime .flatpickr-calendar.arrowBottom:after, body.theme-prime .flatpickr-calendar.arrowBottom:before { border-top-color: var(--pv-surface); }
+body.theme-prime .flatpickr-months .flatpickr-month, body.theme-prime .flatpickr-current-month input.cur-year,
+body.theme-prime .flatpickr-months .flatpickr-prev-month, body.theme-prime .flatpickr-months .flatpickr-next-month,
+body.theme-prime span.flatpickr-weekday, body.theme-prime .flatpickr-day { color: var(--pv-text-2); fill: var(--pv-text-2); }
+body.theme-prime .flatpickr-day.prevMonthDay, body.theme-prime .flatpickr-day.nextMonthDay, body.theme-prime .flatpickr-day.flatpickr-disabled { color: var(--pv-muted); }
+body.theme-prime .flatpickr-day:hover { background: var(--pv-surface-2); border-color: var(--pv-surface-2); }
+body.theme-prime .flatpickr-day.selected { background: var(--pv-accent); border-color: var(--pv-accent); color: #fff; }

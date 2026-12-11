@@ -84,7 +84,25 @@ function batchStageBadge(b) {
   const st = BATCH_STAGES.find(x => x.key === batchStage(b));
   return `<span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${st.badge}">${st.dot} ${st.label}</span>`;
 }
-const shortDate = d => { if (!d) return ''; const [y, m, dd] = d.split('-'); return `${Number(dd)} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(m) - 1]} ${y}`; };
+// ---- One date format for the whole app: DD-MMM-YYYY (e.g. 05-Dec-2026) ----
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// '2026-12-05' (or a Date) -> '05-Dec-2026'
+function fmtDMY(d) {
+  if (!d) return '';
+  if (d instanceof Date) return `${String(d.getDate()).padStart(2, '0')}-${MON3[d.getMonth()]}-${d.getFullYear()}`;
+  const [y, m, dd] = String(d).slice(0, 10).split('-');
+  if (!y || !m || !dd) return String(d);
+  return `${dd.padStart(2, '0')}-${MON3[Number(m) - 1]}-${y}`;
+}
+// Date/time -> '05-Dec-2026 14:30'
+function fmtDMYTime(d) {
+  const t = d instanceof Date ? d : new Date(d);
+  if (isNaN(t)) return '';
+  return `${fmtDMY(t)} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+}
+// For CSV / Excel: turn plain ISO dates ('2026-12-05') inside a cell into DD-MMM-YYYY.
+const fmtDMYCell = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? fmtDMY(v) : v;
+const shortDate = d => fmtDMY(d);
 
 function sessionHours(s) {
   const [a, b] = sessionUtcRange(s.session_date, s.start_time, s.end_time, s.timezone);
@@ -477,7 +495,7 @@ function renderGreeting(todayCount, pendingCount) {
   const now = new Date();
   const g = greetingFor(now.getHours());
   const first = String(currentUser.full_name || currentUser.user_id || '').trim().split(/\s+/)[0] || 'there';
-  const dateText = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const dateText = `${now.toLocaleDateString('en-GB', { weekday: 'long' })}, ${fmtDMY(now)}`;
   const { today, pending } = __greetCounts;
   const todayText = today === 0 ? 'No live classes today' : `${today} live class${today === 1 ? '' : 'es'} today`;
   const pendingText = pending ? ` · ${pending} session${pending === 1 ? '' : 's'} waiting for confirmation` : '';
@@ -1049,7 +1067,7 @@ function renderSessionRows(sessions) {
     return `
       <tr data-sid="${esc(s.id)}" class="${s.id === editingSessionId ? 'bg-amber-50' : 'hover:bg-slate-50'}">
         <td class="py-3 px-4 font-mono text-xs">${esc(s.sl_no)}</td>
-        <td class="py-3 px-4 whitespace-nowrap">${esc(s.session_date)}</td>
+        <td class="py-3 px-4 whitespace-nowrap">${esc(fmtDMY(s.session_date))}</td>
         <td class="py-3 px-4">${esc(s.session_month)}</td>
         <td class="py-3 px-4 whitespace-nowrap font-mono text-xs">${esc(s.start_time.slice(0,5))} - ${esc(s.end_time.slice(0,5))} ${esc(s.timezone)}</td>
         <td class="py-3 px-4 font-medium">${esc(s.session_no)}</td>

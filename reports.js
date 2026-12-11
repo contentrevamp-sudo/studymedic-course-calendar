@@ -194,7 +194,7 @@ function rTrendBuckets(sessions, from, to) {
     const d = rDate(k);
     return { key: k, list: map.get(k), c: rCountBuckets(map.get(k)),
       label: monthly ? `${MON[d.getMonth()]} ${d.getFullYear()}` : `Week of ${shortDate(k)}`,
-      short: monthly ? `${MON[d.getMonth()]} ${String(d.getFullYear()).slice(2)}` : `${d.getDate()} ${MON[d.getMonth()]}` };
+      short: monthly ? `${MON[d.getMonth()]}-${d.getFullYear()}` : `${String(d.getDate()).padStart(2, '0')}-${MON[d.getMonth()]}` };
   });
 }
 
@@ -328,7 +328,7 @@ function buildCourses() {
     'Conducted', 'Confirmed (upcoming)', 'Awaiting confirmation', 'Mentor TBC', 'Postponed', 'Not done', 'Cancelled', 'Sessions conducted %', 'Batch time elapsed %', 'Health', 'Next session', 'Next key date'];
   const data = rows.map(r => [r.b.batch_code, r.b.batch_name, r.b.course_name, r.b.stream_name, r.stage, r.b.start_date || '', r.b.end_date || '', rStaffName(r.b.coordinator_id), rStaffName(r.b.team_lead_id),
     r.total, r.inPeriod, r.c.conducted, r.c.confirmed, r.c.pending, r.c.tbc, r.c.postponed, r.c.notdone, r.c.cancelled, rPctTxt(r.progress), rPctTxt(r.elapsed), r.health,
-    r.next ? fmtSlot(r.next.session_date, r.next.start_time, r.next.end_time, r.next.timezone) : '', r.kd ? `${r.kd.label} ${r.kd.event_date}` : '']);
+    r.next ? fmtSlot(r.next.session_date, r.next.start_time, r.next.end_time, r.next.timezone) : '', r.kd ? `${r.kd.label} ${fmtDMY(r.kd.event_date)}` : '']);
   const healthTone = h => /Behind|without|update/.test(h) ? 'text-amber-800 font-semibold' : /Dropped/.test(h) ? 'text-red-700 font-semibold' : /On track|Closed/.test(h) ? 'text-emerald-700 font-semibold' : 'text-slate-600';
   const screen = rows.map(r => [
     `<button type="button" onclick="openBatchWorkspace('${esc(r.b.id)}')" class="font-mono font-bold text-blue-900 hover:underline">${esc(r.b.batch_code || '-')}</button><div class="text-[11px] text-slate-500 max-w-[14rem] truncate" title="${esc(r.b.batch_name)}">${esc(r.b.batch_name)}</div>`,
@@ -516,7 +516,7 @@ async function buildOps() {
       </div>
       ${rCard('Session changes by person', rHBars([...byUser.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value), 'changes'))}`;
     changeSheet = { name: 'Session changes', cols: ['When', 'User ID', 'Name', 'Action', 'Batch', 'What happened', 'Last-minute (≤48 h)'],
-      rows: mine.map(r => [new Date(r.at).toLocaleString(), r.user_id, r.user_name, r.action, (rBatch(r.batch_id) || {}).batch_code || '', r.summary, lastMinute.includes(r) ? 'Yes' : '']) };
+      rows: mine.map(r => [fmtDMYTime(r.at), r.user_id, r.user_name, r.action, (rBatch(r.batch_id) || {}).batch_code || '', r.summary, lastMinute.includes(r) ? 'Yes' : '']) };
   } else {
     changeHtml = `<p class="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">Change history (reschedules, mentor swaps, cancellations, last-minute changes) comes from the Activity Log, which only SuperAdmins can see.</p>`;
   }
@@ -572,7 +572,7 @@ async function renderReportsTab() {
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 class="hidden md:block text-lg font-bold text-slate-800">Management Reports</h2>
-          <p class="text-xs text-slate-500">Live figures from the scheduling database. Generated ${esc(new Date().toLocaleString())} by ${esc(currentUser.full_name)}.</p>
+          <p class="text-xs text-slate-500">Live figures from the scheduling database. Generated ${esc(fmtDMYTime(new Date()))} by ${esc(currentUser.full_name)}.</p>
         </div>
         <div class="flex flex-wrap gap-2 rpt-noprint">
           <button type="button" onclick="rptDownloadCsv()" class="px-3 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg">⬇ CSV (this report)</button>
@@ -610,12 +610,12 @@ async function renderReportsTab() {
   }
 }
 
-function rFileStamp() { const [f, t] = rRange(); return `${f}_to_${t}`; }
+function rFileStamp() { const [f, t] = rRange(); return `${fmtDMY(f)}_to_${fmtDMY(t)}`; }
 
 async function rptDownloadCsv() {
   const res = await RPT_BUILDERS[rptState.report]();
   const sheet = res.sheets[0];
-  const head = [[`StudyMEDIC — ${RPT_LIST.find(r => r.key === rptState.report).label}`], [rFilterText()], [`Generated ${new Date().toLocaleString()} by ${currentUser.full_name}`], []];
+  const head = [[`StudyMEDIC — ${RPT_LIST.find(r => r.key === rptState.report).label}`], [rFilterText()], [`Generated ${fmtDMYTime(new Date())} by ${currentUser.full_name}`], []];
   downloadCsv(`StudyMEDIC_${sheet.name.replace(/\s+/g, '-')}_${rFileStamp()}.csv`, [...head, sheet.cols, ...sheet.rows]);
 }
 
@@ -634,7 +634,7 @@ async function rptDownloadExcel() {
   let XLSX;
   try { XLSX = await rLoadXlsx(); } catch (e) { alert(e.message); return; }
   const wb = XLSX.utils.book_new();
-  const about = [['StudyMEDIC — Management Report'], [], ['Generated', new Date().toLocaleString()], ['Generated by', `${currentUser.full_name} (${currentUser.user_id})`],
+  const about = [['StudyMEDIC — Management Report'], [], ['Generated', fmtDMYTime(new Date())], ['Generated by', `${currentUser.full_name} (${currentUser.user_id})`],
     ...rFilterText().split(' · ').map(p => { const i = p.indexOf(': '); return [p.slice(0, i), p.slice(i + 2)]; }),
     [], ['Sheets'], ...RPT_LIST.map(r => [r.label])];
   const aws = XLSX.utils.aoa_to_sheet(about); aws['!cols'] = [{ wch: 26 }, { wch: 60 }];
@@ -645,7 +645,9 @@ async function rptDownloadExcel() {
     res.sheets.forEach(sh => {
       let name = sh.name.slice(0, 31); while (used.has(name)) name = name.slice(0, 29) + '_' + used.size;
       used.add(name);
-      const ws = XLSX.utils.aoa_to_sheet([sh.cols, ...sh.rows]);
+      // Dates go in as real Excel dates shown as DD-MMM-YYYY, so they still sort and filter correctly.
+      const xrows = sh.rows.map(row => row.map(v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(v + 'T00:00:00') : v));
+      const ws = XLSX.utils.aoa_to_sheet([sh.cols, ...xrows], { cellDates: true, dateNF: 'dd-mmm-yyyy' });
       ws['!cols'] = sh.cols.map((c, i) => ({ wch: Math.min(48, Math.max(String(c).length, ...sh.rows.slice(0, 200).map(row => String(row[i] ?? '').length)) + 2) }));
       if (sh.rows.length) ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: sh.rows.length, c: sh.cols.length - 1 } }) };
       ws['!freeze'] = { xSplit: 0, ySplit: 1 };
