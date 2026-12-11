@@ -104,6 +104,41 @@ function fmtDMYTime(d) {
 const fmtDMYCell = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? fmtDMY(v) : v;
 const shortDate = d => fmtDMY(d);
 
+// ---- Clubbed batches -------------------------------------------------------
+// A batch can run inside a "main" batch from a join date (batches.club_parent_id /
+// club_join_date). The shared sessions are stored once, in the main batch, so a
+// mentor is booked only once. A clubbed batch follows the main batch's sessions
+// from its join date, plus any sessions of its own, numbered Session 1, 2, 3…
+const clubParentOf = b => (b && b.club_parent_id ? allBatchesCache.find(x => x.id === b.club_parent_id) || null : null);
+const clubChildrenOf = b => (b ? allBatchesCache.filter(x => x.club_parent_id === b.id) : []);
+const clubJoinDate = b => (b && (b.club_join_date || b.start_date)) || '';
+const sesStartMin = s => sessionUtcRange(s.session_date, s.start_time, s.end_time, s.timezone)[0];
+// Own sessions + the main batch's sessions from the join date, in time order.
+// Each item is a copy with _shared (true for main-batch sessions) and _no (the
+// session number to show for THIS batch).
+function effectiveBatchSessions(b, pool) {
+  pool = pool || allSessionsCache;
+  if (!b) return [];
+  const own = pool.filter(s => s.batch_id === b.id).map(s => ({ ...s, _shared: false }));
+  const p = clubParentOf(b);
+  const from = clubJoinDate(b);
+  const shared = p ? pool.filter(s => s.batch_id === p.id && (!from || s.session_date >= from)).map(s => ({ ...s, _shared: true, _main: p })) : [];
+  const list = [...own, ...shared].sort((x, y) => sesStartMin(x) - sesStartMin(y));
+  if (!p) { list.forEach(s => { s._no = s.session_no; }); return list; }
+  let n = 0;
+  list.forEach(s => {
+    if (/^\s*session\s*\d+\s*$/i.test(s.session_no || '')) { n++; s._no = `Session ${n}`; } else s._no = s.session_no;
+  });
+  return list;
+}
+// One-line note for lists: "🔗 Clubbed with SM-B-1011 from 05-Jan-2027" / "🔗 2 batches clubbed in".
+function clubNote(b) {
+  const p = clubParentOf(b);
+  if (p) return `🔗 Clubbed with ${p.batch_code || p.batch_name} from ${fmtDMY(clubJoinDate(b))}`;
+  const kids = clubChildrenOf(b);
+  return kids.length ? `🔗 Main batch for ${kids.map(k => k.batch_code || k.batch_name).join(', ')}` : '';
+}
+
 function sessionHours(s) {
   const [a, b] = sessionUtcRange(s.session_date, s.start_time, s.end_time, s.timezone);
   return (b - a) / 60;
@@ -543,7 +578,7 @@ function renderBatchesTable() {
     return `
       <tr class="hover:bg-slate-50 ${dropped ? 'opacity-60' : ''}">
         <td class="py-3.5 px-4 font-mono text-xs font-bold text-blue-900">${esc(b.batch_code || '-')}</td>
-        <td class="py-3.5 px-4 font-semibold text-slate-900 ${dropped ? 'line-through decoration-red-300' : ''}">${esc(b.batch_name)}</td>
+        <td class="py-3.5 px-4 font-semibold text-slate-900"><span class="${dropped ? 'line-through decoration-red-300' : ''}">${esc(b.batch_name)}</span>${clubNote(b) ? `<div class="club-note">${esc(clubNote(b))}</div>` : ''}</td>
         <td class="py-3.5 px-4"><div>${batchStageBadge(b)}</div>${b.start_date ? `<div class="text-[11px] text-slate-500 mt-1 whitespace-nowrap">${esc(shortDate(b.start_date))}${b.end_date ? ' – ' + esc(shortDate(b.end_date)) : ''}</div>` : ''}</td>
         <td class="py-3.5 px-4">
           <span class="font-semibold text-slate-800">${esc(b.course_name)}</span>
@@ -791,6 +826,16 @@ async function openBatchWorkspace(batchId) {
   const sessions = sRes.data || [];
   batchSessionsCache = sessions;
   allMentorsCache = mRes.data || [];
+  // Clubbed batch: also fetch the main batch's sessions from the join date (shown read-only here).
+  let mainSessions = [];
+  const mainB = clubParentOf(activeBatch);
+  if (mainB) {
+    const q = db.from('live_sessions').select('*').eq('batch_id', mainB.id);
+    const { data: ms } = await (clubJoinDate(activeBatch) ? q.gte('session_date', clubJoinDate(activeBatch)) : q);
+    mainSessions = ms || [];
+  }
+  wsMainSessions = mainSessions;
+  const shown = effectiveBatchSessions(activeBatch, [...sessions, ...mainSessions]);
 
   document.getElementById('ws-batch-code').textContent = activeBatch.batch_code || 'BATCH';
   document.getElementById('ws-stage').innerHTML = batchStageBadge(activeBatch);
@@ -802,11 +847,13 @@ async function openBatchWorkspace(batchId) {
   document.getElementById('ws-viewonly').classList.toggle('hidden', canEditActiveBatch());
   document.getElementById('ws-coord-id').textContent = activeBatch.coordinator_id || '-';
   document.getElementById('ws-tl-id').textContent = activeBatch.team_lead_id || 'Not mapped';
-  document.getElementById('ws-total-sessions').textContent = sessions.length;
-  document.getElementById('ses-no').value = `Session ${sessions.length + 1}`;
+  document.getElementById('ws-total-sessions').textContent = shown.length;
+  const regular = shown.filter(s => /^\s*session\s*\d+\s*$/i.test(s._no || '')).length;
+  document.getElementById('ses-no').value = `Session ${(mainB ? regular : sessions.length) + 1}`;
+  renderClubBanner();
 
   refreshWorkspaceMentors();
-  renderSessionRows(sessions);
+  renderSessionRows(shown);
   if (typeof renderBatchKeyDates === 'function') renderBatchKeyDates();
   if (typeof renderBatchHistory === 'function') renderBatchHistory();
 }
@@ -891,7 +938,7 @@ function setSessionFormMode(session) {
     cancel.classList.add('hidden');
     card.classList.remove('ring-2', 'ring-amber-400');
   }
-  renderSessionRows(batchSessionsCache);
+  renderSessionRows(effectiveBatchSessions(activeBatch, [...batchSessionsCache, ...wsMainSessions]));
 }
 
 // Sessions can be added/changed by whoever can edit the batch (database rule 010).
@@ -1052,29 +1099,51 @@ document.getElementById('add-session-form').addEventListener('submit', async (e)
   ok.classList.remove('hidden');
 });
 
+let wsMainSessions = [];
+// Banner on the batch page explaining the clubbing.
+function renderClubBanner() {
+  const box = document.getElementById('ws-club');
+  if (!box) return;
+  const p = clubParentOf(activeBatch), kids = clubChildrenOf(activeBatch);
+  if (p) {
+    box.innerHTML = `🔗 <b>Clubbed with ${esc(p.batch_code || '')}</b> (${esc(p.batch_name)}) from <b>${esc(fmtDMY(clubJoinDate(activeBatch)))}</b>.
+      Sessions marked <span class="club-tag">Shared</span> come from that main batch and are booked only once, so there are no mentor clashes. Change them in the main batch.
+      Sessions you add here belong to this batch only. Session numbers below start from Session 1 for this intake.
+      <button type="button" onclick="openBatchWorkspace('${esc(p.id)}')" class="ml-1 font-semibold underline">Open main batch →</button>`;
+    box.classList.remove('hidden');
+  } else if (kids.length) {
+    box.innerHTML = `🔗 <b>Main batch.</b> These batches are clubbed with it and follow its sessions from their join date:
+      ${kids.map(k => `<button type="button" onclick="openBatchWorkspace('${esc(k.id)}')" class="font-semibold underline">${esc(k.batch_code || k.batch_name)}</button> (from ${esc(fmtDMY(clubJoinDate(k)))})`).join(', ')}.
+      Changes to sessions here show in those batches too.`;
+    box.classList.remove('hidden');
+  } else box.classList.add('hidden');
+}
+
 function renderSessionRows(sessions) {
   const tbody = document.getElementById('ws-sessions-tbody');
   if (sessions.length === 0) {
     tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-slate-500">No sessions scheduled yet. Add your first session above.</td></tr>`;
     return;
   }
-  tbody.innerHTML = sessions.map(s => {
+  const clubbed = !!clubParentOf(activeBatch);
+  tbody.innerHTML = sessions.map((s, idx) => {
+    const shared = !!s._shared;
     let mNames = 'Unassigned';
     if (s.is_tbc) mNames = 'TBC';
     else if (Array.isArray(s.mentor_ids) && s.mentor_ids.length > 0) {
       mNames = s.mentor_ids.map(id => allMentorsCache.find(m => m.id === id)?.name || 'Doctor').join(', ');
     }
     return `
-      <tr data-sid="${esc(s.id)}" class="${s.id === editingSessionId ? 'bg-amber-50' : 'hover:bg-slate-50'}">
-        <td class="py-3 px-4 font-mono text-xs">${esc(s.sl_no)}</td>
+      <tr data-sid="${esc(s.id)}" class="${s.id === editingSessionId ? 'bg-amber-50' : shared ? 'club-row' : 'hover:bg-slate-50'}">
+        <td class="py-3 px-4 font-mono text-xs">${esc(clubbed ? idx + 1 : s.sl_no)}</td>
         <td class="py-3 px-4 whitespace-nowrap">${esc(fmtDMY(s.session_date))}</td>
         <td class="py-3 px-4">${esc(s.session_month)}</td>
         <td class="py-3 px-4 whitespace-nowrap font-mono text-xs">${esc(s.start_time.slice(0,5))} - ${esc(s.end_time.slice(0,5))} ${esc(s.timezone)}</td>
-        <td class="py-3 px-4 font-medium">${esc(s.session_no)}</td>
+        <td class="py-3 px-4 font-medium whitespace-nowrap">${esc(s._no ?? s.session_no)}${shared ? ` <span class="club-tag" title="From main batch ${esc(s._main.batch_code || '')} (${esc(s.session_no)} there)">Shared</span>` : ''}</td>
         <td class="py-3 px-4">${esc(s.session_name)}</td>
         <td class="py-3 px-4 font-medium text-blue-950">${esc(mNames)}</td>
         <td class="py-3 px-4">
-          <select onchange="updateSessionStatus('${esc(s.id)}', this.value)" ${canEditActiveBatch() ? '' : 'disabled title="View only"'} class="text-xs font-semibold px-2.5 py-1 rounded-full border ${
+          <select onchange="updateSessionStatus('${esc(s.id)}', this.value)" ${canEditActiveBatch() && !shared ? '' : `disabled title="${shared ? 'Change this in the main batch' : 'View only'}"`} class="text-xs font-semibold px-2.5 py-1 rounded-full border ${
             s.confirmation_status === 'Confirmed' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'
           }">
             ${STATUSES.map(st => `<option value="${esc(st)}" ${s.confirmation_status === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
@@ -1082,7 +1151,8 @@ function renderSessionRows(sessions) {
         </td>
         <td class="py-3 px-4 text-xs text-slate-600">${esc(s.remarks || '-')}</td>
         <td class="py-3 px-4 text-right">
-          ${canEditActiveBatch() ? `<button type="button" onclick="startEditSession('${esc(s.id)}')" class="px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-semibold">
+          ${shared ? `<button type="button" onclick="srchOpenSession('${esc(s.batch_id)}','${esc(s.id)}')" class="px-3 py-1.5 rounded-lg border border-violet-200 bg-violet-50 hover:bg-violet-100 text-violet-900 text-xs font-semibold whitespace-nowrap" title="Shared session: edit it in the main batch">Edit in ${esc(s._main.batch_code || 'main')} →</button>` :
+          canEditActiveBatch() ? `<button type="button" onclick="startEditSession('${esc(s.id)}')" class="px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-semibold">
             ${s.id === editingSessionId ? 'Editing…' : 'Edit'}
           </button>` : '<span class="text-[11px] text-slate-400">View only</span>'}
         </td>

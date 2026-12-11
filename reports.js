@@ -306,7 +306,7 @@ function buildCourses() {
   const batches = rFilteredBatches();
   const order = { Running: 0, Upcoming: 1, Completed: 2, Dropped: 3 };
   const rows = [...batches].sort((a, b) => order[batchStage(a)] - order[batchStage(b)] || String(a.course_name).localeCompare(b.course_name)).map(b => {
-    const all = allSessionsCache.filter(s => s.batch_id === b.id);
+    const all = effectiveBatchSessions(b);   // clubbed batches include the main batch's sessions from their join date
     const c = rCountBuckets(all);
     const lv = all.filter(s => !isOffSession(s));
     const inPeriod = all.filter(s => s.session_date >= from && s.session_date <= to && !isOffSession(s)).length;

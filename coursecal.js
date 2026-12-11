@@ -65,9 +65,9 @@ function ccSessionStatus(s) {
 function ccBuild(batchId) {
   const b = allBatchesCache.find(x => x.id === batchId) || (typeof activeBatch !== 'undefined' && activeBatch && activeBatch.id === batchId ? activeBatch : null);
   if (!b) throw new Error('Batch not found. Please reload the page.');
-  const sessions = allSessionsCache.filter(s => s.batch_id === b.id)
-    .sort((x, y) => sessionUtcRange(x.session_date, x.start_time, x.end_time, x.timezone)[0] - sessionUtcRange(y.session_date, y.start_time, y.end_time, y.timezone)[0]);
-  const isIntro = s => /intro/i.test(`${s.session_no || ''}`);
+  // Own sessions plus, for a clubbed batch, the main batch's sessions from the join date (renumbered from Session 1).
+  const sessions = effectiveBatchSessions(b);
+  const isIntro = s => /intro/i.test(`${s._no || s.session_no || ''}`);
   const intros = sessions.filter(isIntro).length;
   const regular = sessions.length - intros;
   // Standard time: the most common start time of regular sessions; intro time shown if different.
@@ -86,14 +86,15 @@ function ccBuild(batchId) {
     && /course director/i.test(m.designation || '') && !/asst|assistant/i.test(m.designation || '')).map(m => m.name))];
   const staff = id => { if (!id) return '-'; const u = (staffCache || []).find(x => x.user_id === id); return u ? u.full_name : id; };
   const zones = new Set(sessions.map(s => s.timezone || 'IST'));
-  const rows = sessions.map((s, i) => [String(i + 1), ccMonth(s.session_date), ccDs(s.session_date), ccTime(s), s.session_no || '-', s.session_name || '-',
+  const rows = sessions.map((s, i) => [String(i + 1), ccMonth(s.session_date), ccDs(s.session_date), ccTime(s), s._no || s.session_no || '-', s.session_name || '-',
     s.is_tbc ? 'TBC' : ((s.mentor_ids || []).map(id => (allMentorsCache.find(m => m.id === id) || {}).name || 'Mentor').join(', ') || 'TBC'),
     ccMentorStatus(s), ccSessionStatus(s)]);
   return {
     b, title: ccTitle(b), rows, downloaded: ccNow(),
     meta: { batchId: b.batch_code || '-', total, stdTime, start: ccD(b.start_date), end: ccD(b.end_date), exam: exam ? ccD(exam.event_date) : '-',
             director: directors.join(', ') || '-', coordinator: staff(b.coordinator_id), teamLead: staff(b.team_lead_id) },
-    timingNote: zones.size === 1 ? `All timings are in ${[...zones][0]}.` : 'Timings are shown in each session\'s time zone.',
+    timingNote: (zones.size === 1 ? `All timings are in ${[...zones][0]}.` : 'Timings are shown in each session\'s time zone.') +
+      (clubParentOf(b) ? ` Clubbed with ${clubParentOf(b).batch_code || clubParentOf(b).batch_name} from ${ccD(clubJoinDate(b))}.` : ''),
     fileBase: `Course-Calendar_${(b.batch_code || 'batch')}_${ccTitle(b).replace(/[^A-Za-z0-9]+/g, '-')}`.replace(/-+$/, '')
   };
 }

@@ -35,8 +35,15 @@ function myData() {
     .map(b => ({ b, role: all ? [b.coordinator_id && `Coord: ${(staffCache.find(u => u.user_id === b.coordinator_id) || {}).full_name || b.coordinator_id}`, b.team_lead_id && `TL: ${(staffCache.find(u => u.user_id === b.team_lead_id) || {}).full_name || b.team_lead_id}`].filter(Boolean).join(' · ') || 'No coordinator yet' : roleOf(b), stage: batchStage(b) }));
   const ids = new Set(batches.map(x => x.b.id));
   const byId = new Map(batches.map(x => [x.b.id, x.b]));
-  const sessions = allSessionsCache.filter(s => ids.has(s.batch_id))
-    .sort((a, b) => (a.session_date + a.start_time).localeCompare(b.session_date + b.start_time));
+  // Each batch's own sessions plus, for clubbed batches, the main batch's sessions from the join date.
+  // A shared session appears once, listing every one of these batches that attends it.
+  const seen = new Map();
+  batches.forEach(({ b }) => effectiveBatchSessions(b).forEach(s => {
+    const e = seen.get(s.id) || { ...s, _codes: [] };
+    if (!e._codes.includes(b.batch_code)) e._codes.push(b.batch_code || b.batch_name);
+    seen.set(s.id, e);
+  }));
+  const sessions = [...seen.values()].sort((a, b) => (a.session_date + a.start_time).localeCompare(b.session_date + b.start_time));
   return { who, batches, sessions, byId };
 }
 
@@ -88,12 +95,12 @@ function renderMyDashboard() {
 
   // ---- session rows (shared by "today" and "upcoming")
   const row = s => {
-    const b = byId.get(s.batch_id) || {};
+    const b = byId.get(s.batch_id) || allBatchesCache.find(x => x.id === s.batch_id) || {};
     const m = myMentors(s);
     return `<tr class="hover:bg-slate-50 cursor-pointer" onclick="srchOpenSession('${s.batch_id}','${s.id}')" title="Open this session in its batch">
       <td class="px-3 py-2.5 whitespace-nowrap"><span class="font-semibold text-slate-800">${shortDate(s.session_date)}</span><span class="text-xs text-slate-500"> · ${myDay(s.session_date)}</span></td>
       <td class="px-3 py-2.5 whitespace-nowrap text-slate-700">${myTime(s)}</td>
-      <td class="px-3 py-2.5"><span class="font-mono text-xs text-blue-800 font-semibold">${myEsc(b.batch_code || '')}</span><div class="text-[11px] text-slate-500">${myEsc(b.course_name || '')} / ${myEsc(b.stream_name || '')}</div></td>
+      <td class="px-3 py-2.5"><span class="font-mono text-xs text-blue-800 font-semibold">${myEsc((s._codes || [b.batch_code]).join(' + '))}</span>${(s._codes || []).length > 1 ? ' <span class="club-tag">Clubbed</span>' : ''}<div class="text-[11px] text-slate-500">${myEsc(b.course_name || '')} / ${myEsc(b.stream_name || '')}</div></td>
       <td class="px-3 py-2.5"><span class="font-semibold text-slate-800">${myEsc(s.session_no || '')}</span><div class="text-xs text-slate-600">${myEsc(s.session_name || '')}</div></td>
       <td class="px-3 py-2.5 text-slate-700">${m ? myEsc(m) : '<span class="text-orange-700 font-semibold">Mentor TBC</span>'}</td>
       <td class="px-3 py-2.5">${myStatusPill(s)}</td></tr>`;
@@ -114,7 +121,7 @@ function renderMyDashboard() {
   ].filter(([, l]) => l.length);
   const attnHtml = attn.length ? attn.map(([t, l, hint]) => `
     <div class="mb-3 last:mb-0"><p class="text-sm font-bold text-slate-800">${t} <span class="text-red-700">(${l.length})</span> <span class="text-xs font-normal text-slate-500">— ${hint}</span></p>
-      <ul class="mt-1 space-y-1">${l.slice(0, 8).map(s => { const b = byId.get(s.batch_id) || {}; return `
+      <ul class="mt-1 space-y-1">${l.slice(0, 8).map(s => { const b = { batch_code: (s._codes || []).join(' + ') }; return `
         <li><button type="button" onclick="srchOpenSession('${s.batch_id}','${s.id}')" class="text-left text-sm text-blue-800 hover:underline">
           ${shortDate(s.session_date)} · ${myEsc(b.batch_code || '')} · ${myEsc(s.session_no || '')} — ${myEsc(s.session_name || '')}</button></li>`; }).join('')}
         ${l.length > 8 ? `<li class="text-xs text-slate-500">…and ${l.length - 8} more</li>` : ''}</ul></div>`).join('')
@@ -126,7 +133,7 @@ function renderMyDashboard() {
   const shown = batches.filter(filt[myState.batchFilter]).sort((a, b) => order[a.stage] - order[b.stage] || String(a.b.start_date).localeCompare(String(b.b.start_date)));
   const pill = (k, label) => `<button type="button" onclick="myState.batchFilter='${k}'; renderMyDashboard()" class="px-3 py-1 rounded-full text-xs font-semibold border ${myState.batchFilter === k ? 'bg-blue-900 text-white border-blue-900' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}">${label}</button>`;
   const card = ({ b, role }) => {
-    const all = sessions.filter(s => s.batch_id === b.id && !isOffSession(s));
+    const all = effectiveBatchSessions(b).filter(s => !isOffSession(s));
     const done = all.filter(s => s.confirmation_status === 'Confirmed' && myEnded(s)).length;
     const pct = all.length ? Math.round(done * 100 / all.length) : 0;
     const nxt = all.find(s => !myEnded(s));
@@ -136,6 +143,7 @@ function renderMyDashboard() {
         <div class="min-w-0"><p class="font-mono text-xs font-bold text-blue-800">${myEsc(b.batch_code || '')}</p>
           <p class="font-semibold text-slate-800 text-sm leading-snug break-words">${myEsc(b.batch_name)}</p></div>${batchStageBadge(b)}</div>
       <p class="text-xs text-slate-500">${myEsc(role)} · ${shortDate(b.start_date)} – ${shortDate(b.end_date)}</p>
+      ${clubNote(b) ? `<p class="club-note">${myEsc(clubNote(b))}</p>` : ''}
       <div><div class="flex justify-between text-xs text-slate-600 mb-1"><span>${done} of ${all.length} sessions done</span><span>${pct}%</span></div>
         <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pct}%"></div></div></div>
       <p class="text-xs text-slate-700">${nxt ? `<b>Next:</b> ${shortDate(nxt.session_date)} ${String(nxt.start_time).slice(0, 5)} ${myEsc(nxt.timezone || '')} · ${myEsc(nxt.session_no || '')} — ${myEsc(nxt.session_name || '')}` : '<span class="text-slate-500">No upcoming sessions</span>'}</p>

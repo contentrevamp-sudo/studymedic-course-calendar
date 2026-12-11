@@ -408,3 +408,13 @@ body.theme-prime span.flatpickr-weekday, body.theme-prime .flatpickr-day { color
 body.theme-prime .flatpickr-day.prevMonthDay, body.theme-prime .flatpickr-day.nextMonthDay, body.theme-prime .flatpickr-day.flatpickr-disabled { color: var(--pv-muted); }
 body.theme-prime .flatpickr-day:hover { background: var(--pv-surface-2); border-color: var(--pv-surface-2); }
 body.theme-prime .flatpickr-day.selected { background: var(--pv-accent); border-color: var(--pv-accent); color: #fff; }
+
+/* ---------- Clubbed batches ---------- */
+.club-banner { background: #f5f3ff; border: 1px solid #ddd6fe; color: #4c1d95; font-size: 13px; border-radius: 12px; padding: 12px 16px; line-height: 1.55; }
+.club-tag { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #ede9fe; color: #5b21b6; border: 1px solid #ddd6fe; vertical-align: middle; }
+.club-note { font-size: 11px; font-weight: 600; color: #6d28d9; margin-top: 2px; }
+tr.club-row > td { background: #faf8ff; }
+body.theme-prime .club-banner { background: rgba(139,92,246,.12); border-color: rgba(139,92,246,.35); color: #ddd6fe; }
+body.theme-prime .club-tag { background: rgba(139,92,246,.2); border-color: rgba(139,92,246,.4); color: #ddd6fe; }
+body.theme-prime .club-note { color: #c4b5fd; }
+body.theme-prime tr.club-row > td { background: rgba(139,92,246,.07); }

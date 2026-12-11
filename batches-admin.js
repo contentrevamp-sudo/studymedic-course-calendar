@@ -74,7 +74,8 @@ function openEditBatch(batchId) {
     course: b.course_name || '', stream: b.stream_name || '', duration: b.duration || '',
     month: b.intake_month || '', year: b.intake_year || '', tag: tag || '', name: b.batch_name || '',
     start: b.start_date || '', end: b.end_date || '', status: b.course_status || 'Upcoming',
-    coordinator: b.coordinator_id || '', teamLead: b.team_lead_id || ''
+    coordinator: b.coordinator_id || '', teamLead: b.team_lead_id || '',
+    clubParent: b.club_parent_id || '', clubJoin: b.club_join_date || ''
   };
   renderEditBatch();
   document.getElementById('modal-batch-edit').classList.remove('hidden');
@@ -110,6 +111,29 @@ function beToggleAuto(on) {
   beState.autoName = on;
   if (on) beState.f.name = buildBatchName(beState.f);
   renderEditBatch();
+}
+
+// "Clubbed with" part of the Edit batch window.
+function beClubSection(f, o, sel, lbl) {
+  const kids = allBatchesCache.filter(x => x.club_parent_id === o.id);
+  if (kids.length) return `<div class="club-banner text-xs">🔗 <b>Main batch</b> for ${kids.map(k => esc(k.batch_code || k.batch_name)).join(', ')}.
+    It can't be clubbed into another batch while those batches follow it.</div>`;
+  const order = { Running: 0, Upcoming: 1, Completed: 2, Dropped: 3 };
+  const mains = allBatchesCache.filter(x => x.id !== o.id && !x.club_parent_id)
+    .sort((a, b) => (a.course_name === f.course ? 0 : 1) - (b.course_name === f.course ? 0 : 1) || order[batchStage(a)] - order[batchStage(b)] || String(a.batch_code).localeCompare(String(b.batch_code)));
+  const join = f.clubJoin || f.start || '';
+  return `<div class="bg-violet-50 border border-violet-200 rounded-lg p-3 space-y-2">
+    <p class="text-xs font-bold text-violet-900">🔗 Clubbed batch (optional)</p>
+    <p class="text-[11px] text-violet-900/80">Use this when this batch joins a longer batch part-way (e.g. the 4-month intake joins the 6-month batch). It then follows the main batch's sessions from the join date. The sessions are stored once, so mentors aren't double-booked, and this batch's own numbering starts at Session 1.</p>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <label class="${lbl}">Clubbed with (main batch)<select id="be-club" onchange="beSet('clubParent', this.value)" class="${sel}">
+        <option value="">— Not clubbed —</option>
+        ${mains.map(m => `<option value="${esc(m.id)}" ${m.id === f.clubParent ? 'selected' : ''}>${esc(m.batch_code || '')} · ${esc(m.batch_name)}</option>`).join('')}</select></label>
+      ${f.clubParent ? `<label class="${lbl}">Joins from<input id="be-club-join" type="date" value="${esc(join)}" onchange="beSet('clubJoin', this.value)" class="${sel}"></label>` : ''}
+    </div>
+    ${f.clubParent ? (() => { const n = allSessionsCache.filter(s => s.batch_id === f.clubParent && (!join || s.session_date >= join)).length;
+      return `<p class="text-[11px] text-violet-900">This batch will follow <b>${n}</b> session${n === 1 ? '' : 's'} of the main batch from ${esc(fmtDMY(join) || 'its start')}.</p>`; })() : ''}
+  </div>`;
 }
 
 function renderEditBatch() {
@@ -169,9 +193,12 @@ function renderEditBatch() {
       const up = ses.filter(s => s.confirmation_status !== 'Cancelled' && s.session_date >= localDateStr());
       return `<div class="text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg px-3 py-2 space-y-1">
         <p><b>Dropping this batch.</b> It will show as Dropped on the dashboard and stop appearing in notifications.</p>
+        ${allBatchesCache.some(x => x.club_parent_id === o.id) ? `<p class="font-semibold">⚠ Other batches are clubbed with this one and use its sessions. Cancelling its sessions cancels them for those batches too.</p>` : ''}
         ${up.length ? `<label class="flex items-center gap-2"><input type="checkbox" ${beState.cancelSessions ? 'checked' : ''} onchange="beState.cancelSessions = this.checked">
           <span>Also mark its ${up.length} upcoming session${up.length > 1 ? 's' : ''} as <b>Cancelled</b> (frees the mentors' time)</span></label>` : '<p>It has no upcoming sessions.</p>'}
       </div>`; })() : ''}
+
+    ${beClubSection(f, o, sel, lbl)}
 
     ${owners ? `
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t pt-3">
@@ -212,6 +239,8 @@ async function saveEditBatch() {
   put('start_date', f.start, o.start_date);
   put('end_date', f.end, o.end_date);
   put('course_status', f.status, o.course_status);
+  put('club_parent_id', f.clubParent, o.club_parent_id);
+  put('club_join_date', f.clubParent ? (f.clubJoin || f.start) : '', o.club_join_date);
   if (canReassignBatchOwners()) {
     put('coordinator_id', f.coordinator, o.coordinator_id);
     put('team_lead_id', f.teamLead, o.team_lead_id);
