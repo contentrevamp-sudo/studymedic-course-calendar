@@ -542,6 +542,9 @@ function renderGreeting(todayCount, pendingCount) {
 setInterval(() => renderGreeting(), 60 * 1000);
 
 // ==================== HOME DASHBOARD ====================
+let kpiLists = { running: [], assigned: [], today: [], pending: [] };
+function hasMentor(s) { return !s.is_tbc && Array.isArray(s.mentor_ids) && s.mentor_ids.length > 0; }
+function isPendingSession(s) { return s.is_tbc || s.confirmation_status === 'To be confirmed' || s.confirmation_status === 'Pending'; }
 let dashBatches = [];
 let batchStageFilter = 'all';
 function setBatchStageFilter(k) { batchStageFilter = k; renderBatchesTable(); }
@@ -606,11 +609,23 @@ function renderBatchesTable() {
   }).join('');
 }
 
+// The database hands back at most 1,000 rows per request, so read big tables page by page.
+// build() must return a fresh, fully ordered query each time.
+async function fetchAllRows(build, pageSize = 1000) {
+  const rows = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await build().range(from, from + pageSize - 1);
+    if (error) return { data: rows, error };
+    rows.push(...(data || []));
+    if (!data || data.length < pageSize) return { data: rows, error: null };
+  }
+}
+
 async function loadHomeDashboard() {
   const [bRes, sRes, mRes] = await Promise.all([
-    db.from('batches').select('*').order('created_at', { ascending: false }),
-    db.from('live_sessions').select('*').order('session_date', { ascending: true }),
-    db.from('mentors').select('*').order('mentor_code', { ascending: true })
+    fetchAllRows(() => db.from('batches').select('*').order('created_at', { ascending: false }).order('id')),
+    fetchAllRows(() => db.from('live_sessions').select('*').order('session_date', { ascending: true }).order('id')),
+    fetchAllRows(() => db.from('mentors').select('*').order('mentor_code', { ascending: true }).order('id'))
   ]);
   if (bRes.error || sRes.error || mRes.error) {
     if (!(await ensureSignedIn())) return;
@@ -636,11 +651,16 @@ async function loadHomeDashboard() {
 
   const todayStr = localDateStr();
   const active = visibleSessions.filter(s => !isOffSession(s));
-  const assigned = active.filter(s => !s.is_tbc && Array.isArray(s.mentor_ids) && s.mentor_ids.length > 0);
+  const runningBatchIds = new Set(batches.filter(b => batchStage(b) === 'Running').map(b => b.id));
+  // Running = classes of batches that are running now (finished batches no longer count).
+  const running = active.filter(s => runningBatchIds.has(s.batch_id));
+  const assigned = running.filter(s => hasMentor(s));
   const todayList = active.filter(s => s.session_date === todayStr);
-  const pending = active.filter(s => s.is_tbc || s.confirmation_status === 'To be confirmed' || s.confirmation_status === 'Pending');
+  // Pending = still to happen (today onwards) and either no mentor yet or not confirmed.
+  const pending = active.filter(s => s.session_date >= todayStr && isPendingSession(s));
+  kpiLists = { running, assigned, today: todayList, pending };
 
-  document.getElementById('kpi-running').textContent = active.length;
+  document.getElementById('kpi-running').textContent = running.length;
   document.getElementById('kpi-assigned').textContent = assigned.length;
   document.getElementById('kpi-today').textContent = todayList.length;
   document.getElementById('kpi-pending').textContent = pending.length;

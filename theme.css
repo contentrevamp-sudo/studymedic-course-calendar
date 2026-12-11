@@ -136,8 +136,8 @@ body.theme-prime thead tr { background-color: var(--pv-surface-2) !important; co
 body.theme-prime tbody tr:hover { background-color: rgba(255, 255, 255, .025); }
 
 /* ---------- cards: slight lift on hover, like a streaming tile ---------- */
-body.theme-prime #kpi-grid > div { transition: transform .15s, border-color .15s; }
-body.theme-prime #kpi-grid > div:hover { transform: translateY(-2px); border-color: var(--pv-accent) !important; }
+body.theme-prime #kpi-grid > .kpi-card { transition: transform .15s, border-color .15s; }
+body.theme-prime #kpi-grid > .kpi-card:hover { transform: translateY(-2px); border-color: var(--pv-accent) !important; }
 
 /* ---------- scrollbars ---------- */
 body.theme-prime ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -418,3 +418,16 @@ body.theme-prime .club-banner { background: rgba(139,92,246,.12); border-color: 
 body.theme-prime .club-tag { background: rgba(139,92,246,.2); border-color: rgba(139,92,246,.4); color: #ddd6fe; }
 body.theme-prime .club-note { color: #c4b5fd; }
 body.theme-prime tr.club-row > td { background: rgba(139,92,246,.07); }
+
+/* ---- Clickable dashboard cards (kpi.js) ---- */
+#kpi-grid > .kpi-card { position: relative; display: block; width: 100%; text-align: left; cursor: pointer;
+  transition: transform .15s, box-shadow .15s, border-color .15s; }
+#kpi-grid > .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(15, 23, 42, .08); border-color: #1e3a8a; }
+#kpi-grid > .kpi-card:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+#kpi-grid > .kpi-card:active { transform: translateY(0); }
+#kpi-grid .kpi-go { position: absolute; top: .9rem; right: 1rem; font-size: 11px; font-weight: 600; color: #1e3a8a; opacity: 0; transition: opacity .15s; }
+#kpi-grid > .kpi-card:hover .kpi-go, #kpi-grid > .kpi-card:focus-visible .kpi-go { opacity: 1; }
+@media (hover: none) { #kpi-grid .kpi-go { opacity: .7; } }
+@media (max-width: 767px) { #kpi-grid .kpi-go { display: none; } }
+body.theme-prime #kpi-grid .kpi-go { color: var(--pv-accent); }
+body.theme-prime #modal-kpi .kpi-row:hover { background: rgba(255, 255, 255, .05); }
