@@ -5,13 +5,13 @@
 const KPI_META = {
   running: {
     title: 'Running sessions',
-    desc: 'Classes in batches that are running now (cancelled and postponed classes are left out).',
+    desc: 'Confirmed classes in batches that are running now. Classes still to be confirmed are under Pending.',
     chips: [['upcoming', 'From today'], ['past', 'Already held'], ['all', 'All']],
     chip: 'upcoming'
   },
   assigned: {
     title: 'Assigned sessions',
-    desc: 'Running classes that already have a mentor.',
+    desc: 'Confirmed classes in running batches that have a mentor.',
     chips: [['upcoming', 'From today'], ['past', 'Already held'], ['all', 'All']],
     chip: 'upcoming'
   },

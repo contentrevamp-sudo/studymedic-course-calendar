@@ -544,6 +544,7 @@ setInterval(() => renderGreeting(), 60 * 1000);
 // ==================== HOME DASHBOARD ====================
 let kpiLists = { running: [], assigned: [], today: [], pending: [] };
 function hasMentor(s) { return !s.is_tbc && Array.isArray(s.mentor_ids) && s.mentor_ids.length > 0; }
+function isConfirmedSession(s) { return s.confirmation_status === 'Confirmed' || s.confirmation_status === 'Completed'; }
 function isPendingSession(s) { return s.is_tbc || s.confirmation_status === 'To be confirmed' || s.confirmation_status === 'Pending'; }
 let dashBatches = [];
 let batchStageFilter = 'all';
@@ -653,8 +654,9 @@ async function loadHomeDashboard() {
   const todayStr = localDateStr();
   const active = visibleSessions.filter(s => !isOffSession(s));
   const runningBatchIds = new Set(batches.filter(b => batchStage(b) === 'Running').map(b => b.id));
-  // Running = classes of batches that are running now (finished batches no longer count).
-  const running = active.filter(s => runningBatchIds.has(s.batch_id));
+  // Running = confirmed classes of batches that are running now (finished batches no longer count).
+  // Not-yet-confirmed classes are counted under Pending instead.
+  const running = active.filter(s => runningBatchIds.has(s.batch_id) && isConfirmedSession(s));
   const assigned = running.filter(s => hasMentor(s));
   const todayList = active.filter(s => s.session_date === todayStr);
   // Pending = still to happen (today onwards) and either no mentor yet or not confirmed.
