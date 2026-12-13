@@ -653,10 +653,9 @@ async function loadHomeDashboard() {
 
   const todayStr = localDateStr();
   const active = visibleSessions.filter(s => !isOffSession(s));
-  const runningBatchIds = new Set(batches.filter(b => batchStage(b) === 'Running').map(b => b.id));
-  // Running = confirmed classes of batches that are running now (finished batches no longer count).
-  // Not-yet-confirmed classes are counted under Pending instead.
-  const running = active.filter(s => runningBatchIds.has(s.batch_id) && isConfirmedSession(s));
+  // Confirmed = confirmed classes still to happen (today onwards), in any batch.
+  // A class lasts a few hours on one day, so nothing "runs"; not-yet-confirmed classes are under Pending.
+  const running = active.filter(s => s.session_date >= todayStr && isConfirmedSession(s));
   const assigned = running.filter(s => hasMentor(s));
   const todayList = active.filter(s => s.session_date === todayStr);
   // Pending = still to happen (today onwards) and either no mentor yet or not confirmed.

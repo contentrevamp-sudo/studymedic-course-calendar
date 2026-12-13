@@ -4,16 +4,16 @@
 
 const KPI_META = {
   running: {
-    title: 'Running sessions',
-    desc: 'Confirmed classes in batches that are running now. Classes still to be confirmed are under Pending.',
-    chips: [['upcoming', 'From today'], ['past', 'Already held'], ['all', 'All']],
-    chip: 'upcoming'
+    title: 'Confirmed sessions',
+    desc: 'Confirmed classes from today onwards, in every batch. Classes still to be confirmed are under Pending.',
+    chips: [['d7', 'Next 7 days'], ['d30', 'Next 30 days'], ['all', 'All']],
+    chip: 'all'
   },
   assigned: {
     title: 'Assigned sessions',
-    desc: 'Confirmed classes in running batches that have a mentor.',
-    chips: [['upcoming', 'From today'], ['past', 'Already held'], ['all', 'All']],
-    chip: 'upcoming'
+    desc: 'Confirmed classes from today onwards that have a mentor.',
+    chips: [['d7', 'Next 7 days'], ['d30', 'Next 30 days'], ['all', 'All']],
+    chip: 'all'
   },
   today: {
     title: "Today's sessions",
@@ -53,6 +53,10 @@ function closeKpiPanel() {
 function setKpiChip(k) { kpiState.chip = k; kpiState.limit = 200; renderKpiPanel(); }
 function kpiShowMore() { kpiState.limit += 200; renderKpiPanel(); }
 
+function kpiAddDays(ymd, n) {
+  const d = new Date(ymd + 'T00:00:00'); d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 function kpiBatch(s) { return allBatchesCache.find(b => b.id === s.batch_id) || {}; }
 function kpiMentors(s) {
   if (!hasMentor(s)) return 'Mentor TBC';
@@ -66,6 +70,7 @@ function kpiFilteredRows() {
   const c = kpiState.chip;
   if (c === 'upcoming') rows = rows.filter(s => s.session_date >= today);
   if (c === 'past') rows = rows.filter(s => s.session_date < today);
+  if (c === 'd7' || c === 'd30') { const end = kpiAddDays(today, c === 'd7' ? 6 : 29); rows = rows.filter(s => s.session_date >= today && s.session_date <= end); }
   if (c === 'tbc') rows = rows.filter(s => !hasMentor(s));
   if (c === 'unconf') rows = rows.filter(s => hasMentor(s));
   const q = document.getElementById('kpi-q').value.trim().toLowerCase();
@@ -97,6 +102,7 @@ function renderKpiPanel() {
   const today = localDateStr();
   const countFor = k => k === 'upcoming' ? all.filter(s => s.session_date >= today).length
     : k === 'past' ? all.filter(s => s.session_date < today).length
+    : k === 'd7' || k === 'd30' ? all.filter(s => s.session_date >= today && s.session_date <= kpiAddDays(today, k === 'd7' ? 6 : 29)).length
     : k === 'tbc' ? all.filter(s => !hasMentor(s)).length
     : k === 'unconf' ? all.filter(s => hasMentor(s)).length
     : all.length;
