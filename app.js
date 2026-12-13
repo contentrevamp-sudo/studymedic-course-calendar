@@ -600,6 +600,7 @@ function renderBatchesTable() {
             <button onclick="downloadCourseCalendarExcel('${esc(b.id)}')" class="px-2 py-1.5 border-l border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold">Excel</button>
           </span>
           ${typeof canEditBatch === 'function' && canEditBatch(b) ? `<button onclick="openEditBatch('${esc(b.id)}')" class="px-3 py-1.5 whitespace-nowrap border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg">✎ Edit</button>` : ''}
+          ${typeof canDeleteBatches === 'function' && canDeleteBatches() ? `<button onclick="openDeleteBatch('${esc(b.id)}')" title="Delete batch" aria-label="Delete batch ${esc(b.batch_code)}" class="px-2.5 py-1.5 whitespace-nowrap border border-red-200 hover:bg-red-50 text-red-700 text-xs font-semibold rounded-lg">🗑</button>` : ''}
           <button onclick="openBatchWorkspace('${esc(b.id)}')" class="px-3 py-1.5 whitespace-nowrap bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold rounded-lg">
             Open Schedule &rarr;
           </button>

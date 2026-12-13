@@ -70,6 +70,8 @@ function openEditBatch(batchId) {
   beState.err = '';
   beState.busy = false;
   beState.cancelSessions = true;
+  beState.delOpen = false;
+  beState.delText = '';
   beState.f = {
     course: b.course_name || '', stream: b.stream_name || '', duration: b.duration || '',
     month: b.intake_month || '', year: b.intake_year || '', tag: tag || '', name: b.batch_name || '',
@@ -216,7 +218,88 @@ function renderEditBatch() {
     <div class="flex justify-end gap-2 pt-2 border-t">
       <button type="button" onclick="closeEditBatch()" class="px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700">Cancel</button>
       <button type="button" onclick="saveEditBatch()" ${beState.busy ? 'disabled' : ''} class="px-4 py-2 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-sm font-bold disabled:opacity-50">${beState.busy ? 'Saving…' : 'Save changes'}</button>
+    </div>
+    ${beDeleteSection(o)}`;
+}
+
+// ---- Delete batch (SuperAdmin only; the database refuses anyone else) ----
+const canDeleteBatches = () => !!currentUser && currentUser.role === 'SuperAdmin';
+
+function beDeleteSection(o) {
+  if (!canDeleteBatches()) return '';
+  const nSes = (allSessionsCache || []).filter(s => s.batch_id === o.id).length;
+  const nKd = (typeof keyDatesCache !== 'undefined' ? keyDatesCache : []).filter(k => k.batch_id === o.id).length;
+  const kids = allBatchesCache.filter(x => x.club_parent_id === o.id);
+  const what = `its ${nSes} session${nSes === 1 ? '' : 's'}${nKd ? ` and ${nKd} key date${nKd === 1 ? '' : 's'}` : ''}`;
+  if (!beState.delOpen) {
+    return `<div class="mt-2 pt-3 border-t border-red-100 flex flex-wrap items-center justify-between gap-2">
+      <p class="text-[11px] text-slate-500">Don't need this batch at all? You can delete it with ${esc(what)}.</p>
+      <button type="button" onclick="beState.delOpen = true; beState.delText = ''; renderEditBatch(); setTimeout(() => { const i = document.getElementById('be-del-code'); if (i) i.focus(); }, 30)"
+        class="px-3 py-1.5 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 text-xs font-bold">🗑 Delete batch…</button>
     </div>`;
+  }
+  if (kids.length) {
+    return `<div class="mt-2 text-xs text-red-900 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5 space-y-2">
+      <p class="font-bold">This batch can't be deleted yet.</p>
+      <p>${kids.length === 1 ? 'Another batch is' : `${kids.length} other batches are`} clubbed with it and use its sessions:
+        <b>${kids.map(k => esc(k.batch_code)).join(', ')}</b>. Deleting it would wipe those classes from them too.</p>
+      <p>Open ${kids.length === 1 ? 'that batch' : 'each of those batches'} with <b>Edit</b> and remove the clubbing first, or set this batch to <b>Dropped</b> instead.</p>
+      <div class="text-right"><button type="button" onclick="beState.delOpen = false; renderEditBatch()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold">Close</button></div>
+    </div>`;
+  }
+  const ok = String(beState.delText || '').trim().toUpperCase() === String(o.batch_code || '').toUpperCase();
+  return `<div class="mt-2 text-xs text-red-900 bg-red-50 border border-red-200 rounded-lg px-3 py-3 space-y-2" role="alert">
+    <p class="font-bold text-sm">Delete ${esc(o.batch_code)} permanently?</p>
+    <p>This removes the batch <b>${esc(o.batch_name)}</b> and ${esc(what)} from the calendar, reports and mentor schedules. It can't be undone here
+      (a copy of the batch details stays in the Activity log).</p>
+    <p class="text-red-800">If the batch was only cancelled, setting its status to <b>Dropped</b> keeps its history instead.</p>
+    ${o.club_parent_id ? `<p>It is clubbed with another batch; that batch and its sessions are not touched.</p>` : ''}
+    <label class="block font-semibold">Type <span class="font-mono bg-white px-1 rounded border border-red-200">${esc(o.batch_code)}</span> to confirm
+      <input id="be-del-code" autocomplete="off" value="${esc(beState.delText || '')}" oninput="beState.delText = this.value; document.getElementById('be-del-go').disabled = this.value.trim().toUpperCase() !== '${esc(String(o.batch_code || '').toUpperCase())}'"
+        onkeydown="if (event.key === 'Enter' && !document.getElementById('be-del-go').disabled) deleteBatch()"
+        class="mt-1 w-full px-3 py-2 border border-red-300 rounded-lg text-sm font-mono bg-white text-slate-900"></label>
+    <div class="flex justify-end gap-2">
+      <button type="button" onclick="beState.delOpen = false; renderEditBatch()" class="px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold">Keep the batch</button>
+      <button id="be-del-go" type="button" onclick="deleteBatch()" ${ok && !beState.busy ? '' : 'disabled'} class="px-3 py-2 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-bold disabled:opacity-40">${beState.busy ? 'Deleting…' : 'Delete batch and its sessions'}</button>
+    </div>
+  </div>`;
+}
+
+// Straight from a batch row: open Edit batch at the delete step.
+function openDeleteBatch(batchId) {
+  if (!canDeleteBatches()) return;
+  openEditBatch(batchId);
+  if (beState.id !== batchId) return;
+  beState.delOpen = true; beState.delText = '';
+  renderEditBatch();
+  const i = document.getElementById('be-del-code');
+  if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); }
+}
+
+async function deleteBatch() {
+  const o = beState.orig;
+  if (!o || !canDeleteBatches()) return;
+  if (String(beState.delText || '').trim().toUpperCase() !== String(o.batch_code || '').toUpperCase()) return;
+  if (allBatchesCache.some(x => x.club_parent_id === o.id)) return renderEditBatch();
+  beState.busy = true; beState.err = ''; renderEditBatch();
+  const { data, error } = await db.from('batches').delete().eq('id', o.id).select('id');
+  beState.busy = false;
+  if (error || !data || !data.length) {
+    beState.delOpen = false;
+    beState.err = 'Could not delete the batch: ' + (error ? error.message : 'only a SuperAdmin can delete batches.');
+    return renderEditBatch();
+  }
+  // Sessions and key dates go with the batch in the database; drop them from what's on screen too.
+  allBatchesCache = allBatchesCache.filter(b => b.id !== o.id);
+  allSessionsCache = (allSessionsCache || []).filter(s => s.batch_id !== o.id);
+  if (typeof keyDatesCache !== 'undefined') keyDatesCache = keyDatesCache.filter(k => k.batch_id !== o.id);
+  beState.delOpen = false;
+  closeEditBatch();
+  const ws = document.getElementById('view-batch-workspace');
+  if (typeof loadExtraData === 'function') await loadExtraData();
+  if (ws && !ws.classList.contains('hidden')) showView('view-home'); // showView reloads the dashboard
+  else await loadHomeDashboard();
+  showBatchSavedNote(`Batch ${o.batch_code} deleted.`);
 }
 
 async function saveEditBatch() {
