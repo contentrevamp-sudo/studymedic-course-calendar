@@ -4,7 +4,7 @@
 // Dark mode = the "theme-prime" class on <body>; all dark colours live in theme.css.
 
 const THEME_KEY = 'sm_theme';
-const THEME_BAR = { light: '#f5f5f7', dark: '#1c1c1e' };
+const THEME_BAR = { light: '#172554', dark: '#0f171e' };
 
 function currentTheme() { return document.body.classList.contains('theme-prime') ? 'dark' : 'light'; }
 
