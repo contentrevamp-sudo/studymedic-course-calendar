@@ -56,6 +56,7 @@ function ccSessionStatus(s) {
   if (s.confirmation_status === 'Cancelled') return 'Cancelled';
   if (s.confirmation_status === 'Postponed') return 'Postponed';
   if (s.confirmation_status === 'Not done') return 'Not done';
+  if (s.is_completed) return 'Completed';
   const end = sessionUtcRange(s.session_date, s.start_time, s.end_time, s.timezone)[1] * 60000;   // minutes → ms
   if (end <= Date.now()) return 'Completed';
   if (/Rescheduled from/i.test(s.remarks || '')) return 'Rescheduled';

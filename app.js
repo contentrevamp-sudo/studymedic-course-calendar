@@ -478,7 +478,7 @@ function showView(viewId) {
   if (viewId === 'view-home') loadHomeDashboard();
 }
 
-const HOME_TABS = ['my', 'batches', 'mentors', 'today', 'calendar', 'report', 'streams', 'mgmt', 'activity'];
+const HOME_TABS = ['my', 'batches', 'mentors', 'today', 'calendar', 'report', 'streams', 'mgmt', 'activity', 'sent'];
 let activeHomeTab = 'my';   // every sign-in lands on the Dashboard
 
 function switchHomeTab(tab) {
@@ -1161,7 +1161,7 @@ function renderClubBanner() {
 function renderSessionRows(sessions) {
   const tbody = document.getElementById('ws-sessions-tbody');
   if (sessions.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="10" class="py-8 text-center text-slate-500">No sessions scheduled yet. Add your first session above.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="12" class="py-8 text-center text-slate-500">No sessions scheduled yet. Add your first session above.</td></tr>`;
     return;
   }
   const clubbed = !!clubParentOf(activeBatch);
@@ -1188,6 +1188,8 @@ function renderSessionRows(sessions) {
             ${STATUSES.map(st => `<option value="${esc(st)}" ${s.confirmation_status === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
           </select>
         </td>
+        <td class="py-3 px-4 text-center">${completedCell(s, shared)}</td>
+        <td class="py-3 px-4">${typeof schedBadge === 'function' ? schedBadge(s) : ''}</td>
         <td class="py-3 px-4 text-xs text-slate-600">${esc(s.remarks || '-')}</td>
         <td class="py-3 px-4 text-right">
           ${shared ? `<button type="button" onclick="srchOpenSession('${esc(s.batch_id)}','${esc(s.id)}')" class="px-3 py-1.5 rounded-lg border border-violet-200 bg-violet-50 hover:bg-violet-100 text-violet-900 text-xs font-semibold whitespace-nowrap" title="Shared session: edit it in the main batch">Edit in ${esc(s._main.batch_code || 'main')} →</button>` :
@@ -1197,6 +1199,37 @@ function renderSessionRows(sessions) {
         </td>
       </tr>`;
   }).join('');
+}
+
+// "Completed" tick: anyone who can edit this batch's sessions, from the session date onwards.
+function completedCell(s, shared) {
+  const today = localDateStr();
+  const by = s.is_completed && s.completed_by ? `Completed by ${staffNameOf(s.completed_by)}${s.completed_at ? ' on ' + fmtDMY(String(s.completed_at).slice(0, 10)) : ''}` : '';
+  let why = '';
+  if (shared) why = 'Tick this in the main batch';
+  else if (!canEditActiveBatch()) why = 'View only';
+  else if (isOffSession(s)) why = `This session is ${s.confirmation_status}`;
+  else if (s.session_date > today) why = 'Can be ticked on or after the session date';
+  return `<label class="inline-flex flex-col items-center gap-0.5 ${why ? 'cursor-not-allowed' : 'cursor-pointer'}" title="${esc(by || why || 'Tick when this session has been held')}">
+    <input type="checkbox" class="h-4 w-4 accent-emerald-600" ${s.is_completed ? 'checked' : ''} ${why ? 'disabled' : ''}
+      onchange="toggleSessionCompleted('${esc(s.id)}', this.checked, this)" aria-label="Completed: ${esc(s.session_no || '')}">
+    ${s.is_completed ? '<span class="text-[10px] font-semibold text-emerald-700">Done</span>' : ''}</label>`;
+}
+function staffNameOf(id) {
+  const u = (typeof staffCache !== 'undefined' ? staffCache : []).find(x => x.user_id === id);
+  return u ? u.full_name : id;
+}
+async function toggleSessionCompleted(sessionId, done, el) {
+  if (el) el.disabled = true;
+  const { data, error } = await db.from('live_sessions').update({ is_completed: done }).eq('id', sessionId).select('id, is_completed, completed_at, completed_by');
+  if (error || !(data || []).length) {
+    alert(error ? 'Could not update: ' + sessionWriteError(error) : NO_SESSION_RIGHTS);
+    if (el) { el.checked = !done; el.disabled = false; }
+    return;
+  }
+  const row = (allSessionsCache || []).find(s => s.id === sessionId);
+  if (row) Object.assign(row, data[0]);
+  openBatchWorkspace(activeBatch.id);
 }
 
 async function updateSessionStatus(sessionId, newStatus) {

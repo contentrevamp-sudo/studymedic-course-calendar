@@ -16,7 +16,7 @@ const SB_TITLES = {
   my: ['Course Calendar', 'Dashboard'], batches: ['Workspace', 'Course Batches'], today: ['Workspace', "Today's Live Classes"],
   calendar: ['Workspace', 'Calendar'], mentors: ['Mentors', 'Mentor Occupancy & Availability'],
   report: ['Mentors', 'Mentor Assignment Report'], streams: ['Planning', 'Streams, Owners & Key Dates'],
-  mgmt: ['Planning', 'Management Reports'], activity: ['Admin', 'Activity Log']
+  mgmt: ['Planning', 'Management Reports'], activity: ['Admin', 'Activity Log'], sent: ['Workspace', 'Schedule Sent']
 };
 
 function sbGo(tab) {
@@ -160,6 +160,7 @@ function sbInit() {
   document.getElementById('sb-mgmt').classList.toggle('hidden', !mgr);
   document.getElementById('sb-activity').classList.toggle('hidden', !admin);
   document.getElementById('sb-admin-sec').classList.toggle('hidden', !admin);
+  document.getElementById('sb-sent').classList.toggle('hidden', !['SuperAdmin', 'DocumentController'].includes(currentUser.role));
   document.getElementById('sb-user-name').textContent = currentUser.full_name || currentUser.user_id;
   document.getElementById('sb-user-role').textContent = `${currentUser.user_id} · ${roleLabel(currentUser.role)}`;
   document.getElementById('sb-avatar').textContent = String(currentUser.full_name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();

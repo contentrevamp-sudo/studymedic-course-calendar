@@ -124,6 +124,10 @@ function renderMyDashboard() {
     ['No mentor yet (next 7 days)', noMentor7, 'Assign a mentor'],
     ['Mentor not confirmed (next 7 days)', unconf7, 'Confirm with the mentor'],
     ['Past sessions still not updated', notUpdated, 'Mark Confirmed, Not done or Postponed'],
+    ...(typeof canMarkSent === 'function' && canMarkSent() ? [
+      ['Rescheduled — send the schedule again', live.filter(s => s.session_date >= today && schedStatusOf(s) === 'Resend needed'), 'Open Schedule Sent'],
+      ['Schedule not sent yet (next 7 days)', next7.filter(s => schedStatusOf(s) === 'Not sent'), 'Open Schedule Sent'],
+    ] : []),
   ].filter(([, l]) => l.length);
   const attnHtml = attn.length ? attn.map(([t, l, hint]) => `
     <div class="mb-3 last:mb-0"><p class="text-sm font-bold text-slate-800">${t} <span class="text-red-700">(${l.length})</span> <span class="text-xs font-normal text-slate-500">— ${hint}</span></p>

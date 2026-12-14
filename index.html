@@ -80,6 +80,7 @@
           <button aria-label="Course Batches" type="button"  data-sbtab="batches" onclick="sbGo('batches')" data-tip="Course Batches" class="sb-item sb-sub "><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6.5A2.5 2.5 0 0 0 4 21.5"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H19"/></svg><span class="sb-label">Course Batches</span></button>
           <button aria-label="Today's Live Classes" type="button"  data-sbtab="today" onclick="sbGo('today')" data-tip="Today's Live Classes" class="sb-item sb-sub "><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="sb-label">Today's Live Classes</span></button>
           <button aria-label="Calendar" type="button"  data-sbtab="calendar" onclick="sbGo('calendar')" data-tip="Calendar" class="sb-item sb-sub "><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/></svg><span class="sb-label">Calendar</span></button>
+          <button aria-label="Schedule Sent" type="button" id="sb-sent" data-sbtab="sent" onclick="sbGo('sent')" data-tip="Schedule Sent" class="sb-item sb-sub hidden"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg><span class="sb-label">Schedule Sent</span><span id="sb-sent-badge" class="sb-badge hidden"></span></button>
         </div></div>
       </div>
       <div class="sb-group" data-group="mentors">
@@ -218,6 +219,9 @@
         <button onclick="switchHomeTab('mgmt')" id="tab-btn-mgmt" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
           Management Reports
         </button>
+        <button onclick="switchHomeTab('sent')" id="tab-btn-sent" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+          Schedule Sent
+        </button>
         <button onclick="switchHomeTab('activity')" id="tab-btn-activity" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
           Activity Log
         </button>
@@ -310,6 +314,7 @@
 
       <!-- Tab 7: Activity Log — SuperAdmin only (filled by modules.js) -->
       <div id="home-tab-activity" class="hidden"></div>
+      <div id="home-tab-sent" class="hidden"></div>
     </main>
 
     <!-- VIEW B: CREATE NEW BATCH PAGE -->
@@ -592,7 +597,7 @@
       <!-- 9-Column Schedule Table -->
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="px-6 py-4 border-b border-slate-200">
-          <h3 class="font-bold text-slate-900 text-base">Batch Live Session Schedule (9-Column Standard Sheet)</h3>
+          <h3 class="font-bold text-slate-900 text-base">Batch Live Session Schedule</h3>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-sm">
@@ -606,6 +611,8 @@
                 <th class="py-3 px-4">Session_Name</th>
                 <th class="py-3 px-4">Mentor_Name</th>
                 <th class="py-3 px-4">Confirmation_Status</th>
+                <th class="py-3 px-4 text-center">Completed</th>
+                <th class="py-3 px-4">Schedule_Sent</th>
                 <th class="py-3 px-4">Remarks</th>
                 <th class="py-3 px-4 text-right">Action</th>
               </tr>
@@ -640,6 +647,7 @@
       <button type="button" onclick="mobileGo('streams')" class="msheet-btn">🧭 Streams, Owners &amp; Key Dates</button>
       <button type="button" id="msheet-admin-mentors" onclick="closeMobileMenu(); openNewMentor()" class="hidden msheet-btn">＋ Add Mentor</button>
       <button type="button" id="msheet-admin-users" onclick="closeMobileMenu(); openUsersModal()" class="hidden msheet-btn">👥 Manage Users</button>
+      <button type="button" id="msheet-sent" onclick="mobileGo('sent')" class="hidden msheet-btn">📨 Schedule Sent</button>
       <button type="button" id="msheet-mgmt" onclick="mobileGo('mgmt')" class="hidden msheet-btn">📈 Management Reports</button>
       <button type="button" id="msheet-activity" onclick="mobileGo('activity')" class="hidden msheet-btn">📜 Activity Log</button>
       <button type="button" onclick="toggleTheme()" class="theme-toggle msheet-btn"><span class="tt-ico" aria-hidden="true">🌙</span> <span class="tt-txt">Dark mode</span></button>
@@ -763,6 +771,7 @@
   <script src="my.js"></script>
   <script src="kpi.js"></script>
   <script src="prefs.js"></script>
+  <script src="sent.js"></script>
   <script src="sidebar.js"></script>
   <script src="dateinput.js"></script>
   <script src="notifications.js"></script>

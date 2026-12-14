@@ -476,3 +476,17 @@ body.theme-prime tr.club-row > td { background: rgba(139,92,246,.07); }
 @media (max-width: 767px) { #kpi-grid .kpi-go { display: none; } }
 body.theme-prime #kpi-grid .kpi-go { color: var(--pv-accent); }
 body.theme-prime #modal-kpi .kpi-row:hover { background: rgba(255, 255, 255, .05); }
+
+/* ---- Schedule sent badges (sent.js) and sidebar count ---- */
+.sched-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; border: 1px solid; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.sched-sent { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.sched-resend { background: #fff7ed; color: #c2410c; border-color: #fdba74; }
+.sched-none { background: #f8fafc; color: #64748b; border-color: #e2e8f0; }
+body.theme-prime .sched-sent { background: rgba(16,185,129,.14); color: #6ee7b7; border-color: rgba(16,185,129,.4); }
+body.theme-prime .sched-resend { background: rgba(249,115,22,.15); color: #fdba74; border-color: rgba(249,115,22,.45); }
+body.theme-prime .sched-none { background: var(--pv-surface-2); color: var(--pv-muted); border-color: var(--pv-border); }
+.sb-badge { margin-left: auto; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 999px; background: rgba(255,255,255,.18); color: #fff;
+  font-size: 10.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+.sb-badge.is-alert { background: #f97316; }
+.sb-badge.hidden { display: none; }
+body.sb-collapsed .sb-item .sb-badge { position: absolute; top: 3px; right: 6px; min-width: 16px; height: 15px; padding: 0 4px; font-size: 9px; }

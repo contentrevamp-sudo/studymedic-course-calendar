@@ -32,6 +32,7 @@ function renderExtraTab(tab) {
   else if (tab === 'report') renderMentorReport();
   else if (tab === 'streams') renderStreamsTab();
   else if (tab === 'activity') renderActivityTab();
+  else if (tab === 'sent' && typeof renderSentTab === 'function') renderSentTab();
   else if (tab === 'mgmt' && typeof renderReportsTab === 'function') renderReportsTab();
 }
 

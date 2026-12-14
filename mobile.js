@@ -48,6 +48,7 @@ function openMobileMenu() {
   document.getElementById('msheet-admin-mentors').classList.toggle('hidden', !manager);
   document.getElementById('msheet-mgmt').classList.toggle('hidden', !(manager || (currentUser && currentUser.role === 'Manager')));
   document.getElementById('msheet-admin-users').classList.toggle('hidden', !admin);
+  document.getElementById('msheet-sent').classList.toggle('hidden', !(typeof canMarkSent === 'function' && canMarkSent()));
   document.getElementById('msheet-activity').classList.toggle('hidden', !admin);
   updateInstallOptions();
   document.getElementById('mobile-menu').classList.remove('hidden');
