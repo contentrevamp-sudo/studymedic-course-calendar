@@ -553,21 +553,34 @@ function isPendingSession(s) { return s.is_tbc || s.confirmation_status === 'To 
 let dashBatches = [];
 let batchStageFilter = 'all';
 function setBatchStageFilter(k) { batchStageFilter = k; renderBatchesTable(); }
+// Coordinators and Team Leads can narrow the list to their own batches (starts on "My batches").
+let batchOwnerScope = null;   // 'mine' | 'all'; null = not chosen yet
+const isOwnBatch = b => !!currentUser && (b.coordinator_id === currentUser.user_id || b.team_lead_id === currentUser.user_id);
+const canScopeBatches = () => !!currentUser && ['Coordinator', 'TeamLead'].includes(currentUser.role) && dashBatches.some(isOwnBatch);
+function setBatchOwnerScope(k) { batchOwnerScope = k; renderBatchesTable(); if (typeof prefsSave === 'function') prefsSave(); }
 
 // Course Batches tab: stage pills (Running / Upcoming / Completed / Dropped) and the table.
 function renderBatchesTable() {
   const bTbody = document.getElementById('batches-tbody');
   const bar = document.getElementById('batch-stage-bar');
-  const counts = { all: dashBatches.length };
-  BATCH_STAGES.forEach(st => counts[st.key] = dashBatches.filter(b => batchStage(b) === st.key).length);
+  const scoped = canScopeBatches();
+  if (scoped && !batchOwnerScope) batchOwnerScope = 'mine';
+  const mineOnly = scoped && batchOwnerScope === 'mine';
+  const base = mineOnly ? dashBatches.filter(isOwnBatch) : dashBatches;
+  const counts = { all: base.length };
+  BATCH_STAGES.forEach(st => counts[st.key] = base.filter(b => batchStage(b) === st.key).length);
   if (bar) {
     const pill = (k, label, dot) => `<button type="button" onclick="setBatchStageFilter('${k}')" aria-pressed="${batchStageFilter === k}"
       class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold ${batchStageFilter === k ? 'bg-blue-900 text-white border-blue-900' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
       ${dot ? `<span aria-hidden="true">${dot}</span>` : ''}${label} <span class="${batchStageFilter === k ? 'text-blue-100' : 'text-slate-500'}">${counts[k]}</span></button>`;
-    bar.innerHTML = pill('all', 'All batches', '') + BATCH_STAGES.map(st => pill(st.key, st.label, st.dot)).join('');
+    const scopeBtn = (k, label, n) => `<button type="button" onclick="setBatchOwnerScope('${k}')" aria-pressed="${batchOwnerScope === k}"
+      class="px-3 py-1.5 text-xs font-bold ${batchOwnerScope === k ? 'bg-blue-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'}">${label} <span class="${batchOwnerScope === k ? 'text-blue-100' : 'text-slate-500'}">${n}</span></button>`;
+    const scopeHtml = scoped ? `<div class="inline-flex rounded-full border border-slate-300 overflow-hidden mr-2" role="group" aria-label="Whose batches">
+      ${scopeBtn('mine', '👤 My batches', dashBatches.filter(isOwnBatch).length)}${scopeBtn('all', 'All batches', dashBatches.length)}</div>` : '';
+    bar.innerHTML = scopeHtml + pill('all', mineOnly ? 'All stages' : 'All batches', '') + BATCH_STAGES.map(st => pill(st.key, st.label, st.dot)).join('');
   }
   const order = { Running: 0, Upcoming: 1, Completed: 2, Dropped: 3 };
-  const rows = dashBatches
+  const rows = base
     .filter(b => batchStageFilter === 'all' || batchStage(b) === batchStageFilter)
     .map((b, i) => ({ b, i })).sort((x, y) => order[batchStage(x.b)] - order[batchStage(y.b)] || x.i - y.i).map(x => x.b);
   if (dashBatches.length === 0) {
@@ -575,7 +588,7 @@ function renderBatchesTable() {
     return;
   }
   if (!rows.length) {
-    bTbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-500">No ${esc(batchStageFilter.toLowerCase())} batches.</td></tr>`;
+    bTbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-500">No ${batchStageFilter === 'all' ? '' : esc(batchStageFilter.toLowerCase()) + ' '}batches${mineOnly ? ' of yours. <button type="button" onclick="setBatchOwnerScope(\'all\')" class="font-semibold text-blue-800 hover:underline">Show all batches</button>' : '.'}</td></tr>`;
     return;
   }
   bTbody.innerHTML = rows.map(b => {

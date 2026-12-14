@@ -18,7 +18,7 @@ function prefsSnapshot() {
     v: PREFS_VERSION,
     workspace: typeof myState !== 'undefined' ? myState.who : null,
     my: typeof myState !== 'undefined' ? pick(myState, ['days', 'batchFilter']) : {},
-    batches: { stage: typeof batchStageFilter !== 'undefined' ? batchStageFilter : 'all' },
+    batches: { stage: typeof batchStageFilter !== 'undefined' ? batchStageFilter : 'all', owner: typeof batchOwnerScope !== 'undefined' ? batchOwnerScope : null },
     calendar: typeof calState !== 'undefined' ? pick(calState, ['course', 'stream', 'mentor', 'showSessions', 'showKeyDates', 'showCancelled']) : {},
     report: typeof repState !== 'undefined' ? pick(repState, ['preset', 'from', 'to', 'course', 'gap', 'perDay', 'weekHours', 'view']) : {},
     mentors: { course: prefsPendingMentorCourse || val('filter-mentor-course'), status: val('filter-mentor-status') }
@@ -41,6 +41,7 @@ function prefsRestore() {
     if (p.my && p.my.batchFilter) myState.batchFilter = p.my.batchFilter;
   }
   if (p.batches && p.batches.stage && typeof batchStageFilter !== 'undefined') batchStageFilter = p.batches.stage;
+  if (p.batches && ['mine', 'all'].includes(p.batches.owner) && typeof batchOwnerScope !== 'undefined') batchOwnerScope = p.batches.owner;
   if (p.calendar && typeof calState !== 'undefined') Object.assign(calState, p.calendar);
   if (p.report && typeof repState !== 'undefined') Object.assign(repState, p.report);
   if (p.mentors) {

@@ -137,7 +137,7 @@ function renderMyDashboard() {
   const filt = { active: x => ['Running', 'Upcoming'].includes(x.stage), Running: x => x.stage === 'Running', Upcoming: x => x.stage === 'Upcoming', Completed: x => x.stage === 'Completed' || x.stage === 'Dropped', all: () => true };
   const order = { Running: 0, Upcoming: 1, Completed: 2, Dropped: 3 };
   const shown = batches.filter(filt[myState.batchFilter]).sort((a, b) => order[a.stage] - order[b.stage] || String(a.b.start_date).localeCompare(String(b.b.start_date)));
-  const pill = (k, label) => `<button type="button" onclick="myState.batchFilter='${k}'; renderMyDashboard()" class="px-3 py-1 rounded-full text-xs font-semibold border ${myState.batchFilter === k ? 'bg-blue-900 text-white border-blue-900' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}">${label}</button>`;
+  const pill = (k, label) => `<button type="button" onclick="myState.batchFilter='${k}'; renderMyDashboard()" class="px-3 py-1 rounded-full text-xs font-semibold border ${myState.batchFilter === k ? 'bg-blue-900 text-white border-blue-900' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}">${label} <span class="opacity-75">${batches.filter(filt[k]).length}</span></button>`;
   const card = ({ b, role }) => {
     const all = effectiveBatchSessions(b).filter(s => !isOffSession(s));
     const done = all.filter(s => s.confirmation_status === 'Confirmed' && myEnded(s)).length;
@@ -160,6 +160,42 @@ function renderMyDashboard() {
       </div></div>`;
   };
 
+  // ---- upcoming batches (not started yet), soonest first
+  const upcomingBatches = batches.filter(x => x.stage === 'Upcoming').sort((a, b) => String(a.b.start_date).localeCompare(String(b.b.start_date)));
+  const daysTo = d => Math.round((new Date(d + 'T00:00:00') - new Date(today + 'T00:00:00')) / 864e5);
+  const upBatchRow = ({ b, role }) => {
+    const ses = effectiveBatchSessions(b).filter(s => !isOffSession(s));
+    const first = ses[0];
+    const noMentor = ses.filter(s => s.is_tbc || !(s.mentor_ids || []).length).length;
+    const unconf = ses.filter(s => s.confirmation_status !== 'Confirmed').length;
+    const n = b.start_date ? daysTo(b.start_date) : null;
+    const when = n === null ? 'Start date not set' : n === 0 ? 'Starts today' : n === 1 ? 'Starts tomorrow' : `Starts in ${n} days`;
+    const ready = !ses.length ? '<span class="text-orange-700 font-semibold">No sessions planned yet</span>'
+      : noMentor ? `<span class="text-orange-700 font-semibold">${noMentor} without a mentor</span>`
+      : unconf ? `<span class="text-amber-700 font-semibold">${unconf} not confirmed</span>`
+      : '<span class="text-emerald-700 font-semibold">✓ All sessions have confirmed mentors</span>';
+    return `<li class="py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0 flex-1">
+        <p class="text-sm"><span class="font-mono text-xs font-bold text-blue-800">${myEsc(b.batch_code || '')}</span>
+          <span class="font-semibold text-slate-800 break-words">${myEsc(b.batch_name)}</span></p>
+        <p class="text-xs text-slate-500 mt-0.5">${myEsc(role)} · starts ${b.start_date ? shortDate(b.start_date) : '—'} · ${ses.length} session${ses.length === 1 ? '' : 's'} planned${first ? ` · first: ${shortDate(first.session_date)} ${myEsc(first.session_no || '')}` : ''}</p>
+        <p class="text-xs mt-0.5">${ready}</p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="text-xs font-bold px-2.5 py-1 rounded-full ${n !== null && n <= 7 ? 'bg-orange-100 text-orange-800' : 'bg-indigo-50 text-indigo-800'}">${when}</span>
+        <button type="button" onclick="openBatchWorkspace('${b.id}')" class="px-3 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold">Open schedule →</button>
+      </div></li>`;
+  };
+  const upBatchesHtml = upcomingBatches.length ? `
+    <section id="my-upcoming-batches" class="bg-white rounded-xl border border-slate-200 mb-5">
+      <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <h3 class="font-bold text-slate-800">🚀 Upcoming batches <span class="text-sm font-normal text-slate-500">(${upcomingBatches.length}) — not started yet</span></h3>
+        <button type="button" onclick="myState.batchFilter='Upcoming'; renderMyDashboard(); document.getElementById('my-batches').scrollIntoView({ behavior: 'smooth' })" class="text-xs font-semibold text-blue-800 hover:underline">Show as cards ↓</button>
+      </div>
+      <ul class="px-4 divide-y divide-slate-100">${upcomingBatches.slice(0, 8).map(upBatchRow).join('')}</ul>
+      ${upcomingBatches.length > 8 ? `<p class="px-4 pb-3 text-xs text-slate-500">…and ${upcomingBatches.length - 8} more — use “Show as cards”.</p>` : ''}
+    </section>` : '';
+
   // ---- key dates (next 60 days)
   const kdUntil = myAddDays(today, 59);
   const kds = (typeof keyDatesCache !== 'undefined' ? keyDatesCache : []).filter(k => {
@@ -176,13 +212,15 @@ function renderMyDashboard() {
       ${picker}</div>
 
     <div class="grid grid-cols-2 lg:grid-cols-6 gap-3 mb-5">
-      ${tile(running, 'Running batches', `${upc} upcoming`, 'blue', 'my-batches')}
+      ${tile(running, 'Running batches', `${upc} upcoming`, 'blue', upc ? 'my-upcoming-batches' : 'my-batches')}
       ${tile(todayList.length, 'Sessions today', todayList.length ? 'see below' : 'none today', 'green', 'my-today')}
       ${tile(next7.length, 'Next 7 days', 'sessions scheduled', 'indigo', 'my-upcoming')}
       ${tile(noMentor7.length, 'No mentor', 'in the next 7 days', noMentor7.length ? 'red' : 'grey', 'my-attention')}
       ${tile(unconf7.length, 'Not confirmed', 'in the next 7 days', unconf7.length ? 'amber' : 'grey', 'my-attention')}
       ${tile(notUpdated.length, 'Not updated', 'past sessions', notUpdated.length ? 'red' : 'grey', 'my-attention')}
     </div>
+
+    ${upBatchesHtml}
 
     <div class="grid lg:grid-cols-3 gap-4 mb-5">
       <section id="my-today" class="lg:col-span-2 bg-white rounded-xl border border-slate-200 overflow-hidden">
