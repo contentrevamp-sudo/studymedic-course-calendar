@@ -1207,7 +1207,7 @@ function completedCell(s, shared) {
   const by = s.is_completed && s.completed_by ? `Completed by ${staffNameOf(s.completed_by)}${s.completed_at ? ' on ' + fmtDMY(String(s.completed_at).slice(0, 10)) : ''}` : '';
   let why = '';
   if (shared) why = 'Tick this in the main batch';
-  else if (!canEditActiveBatch()) why = 'View only';
+  else if (!canEditActiveBatch() || currentUser?.role === 'Manager') why = 'View only';
   else if (isOffSession(s)) why = `This session is ${s.confirmation_status}`;
   else if (s.session_date > today) why = 'Can be ticked on or after the session date';
   return `<label class="inline-flex flex-col items-center gap-0.5 ${why ? 'cursor-not-allowed' : 'cursor-pointer'}" title="${esc(by || why || 'Tick when this session has been held')}">

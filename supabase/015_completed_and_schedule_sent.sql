@@ -38,19 +38,19 @@ declare
 begin
   if tg_op = 'INSERT' then
     -- New sessions always start unsent and not completed unless a privileged user says otherwise.
-    if not public.app_can_mark_sent() and current_user not in ('postgres', 'supabase_admin', 'service_role') then
+    if not public.app_can_mark_sent() and (who is not null or session_user not in ('postgres', 'supabase_admin')) then
       new.sched_status := 'Not sent'; new.sched_sent_at := null; new.sched_sent_by := null;
       new.sched_sent_date := null; new.sched_sent_start := null; new.sched_sent_end := null; new.sched_note := null;
     end if;
     if new.is_completed then
-      if new.session_date > current_date then raise exception 'A session can only be marked completed on or after its date.'; end if;
+      if new.session_date > (now() at time zone 'Asia/Kolkata')::date then raise exception 'A session can only be marked completed on or after its date.'; end if;
       new.completed_at := coalesce(new.completed_at, now()); new.completed_by := coalesce(new.completed_by, who);
     end if;
     return new;
   end if;
 
   -- 1. Only Document Controllers and SuperAdmins (or the database owner) may change the sent fields.
-  if not public.app_can_mark_sent() and current_user not in ('postgres', 'supabase_admin', 'service_role') then
+  if not public.app_can_mark_sent() and (who is not null or session_user not in ('postgres', 'supabase_admin')) then
     new.sched_status := old.sched_status; new.sched_sent_at := old.sched_sent_at; new.sched_sent_by := old.sched_sent_by;
     new.sched_sent_date := old.sched_sent_date; new.sched_sent_start := old.sched_sent_start;
     new.sched_sent_end := old.sched_sent_end; new.sched_note := old.sched_note;
@@ -84,7 +84,7 @@ begin
   -- 4. Completed tick.
   if new.is_completed is distinct from old.is_completed then
     if new.is_completed then
-      if new.session_date > current_date then raise exception 'A session can only be marked completed on or after its date.'; end if;
+      if new.session_date > (now() at time zone 'Asia/Kolkata')::date then raise exception 'A session can only be marked completed on or after its date.'; end if;
       new.completed_at := now(); new.completed_by := who;
     else
       new.completed_at := null; new.completed_by := null;
