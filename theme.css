@@ -295,9 +295,9 @@ body.no-create-batch .create-batch-btn { display: none !important; }
 :root { --sb-w: 256px; }
 body.sb-collapsed { --sb-w: 76px; }
 .sb { position: fixed; inset: 0 auto 0 0; width: var(--sb-w); z-index: 45; flex-direction: column; gap: 6px; padding: 14px 12px 12px;
-  background: linear-gradient(180deg, #0b1a45 0%, #102766 100%); color: #dbe4ff; transition: width .2s ease; overflow: hidden; }
+  background: linear-gradient(180deg, #0b1a45 0%, #102766 100%); color: #dbe4ff; transition: width .26s ease; overflow: hidden; }
 @media (min-width: 768px) {
-  body.has-sidebar #app-shell { padding-left: var(--sb-w); transition: padding-left .2s ease; }
+  body.has-sidebar #app-shell { padding-left: var(--sb-w); transition: padding-left .26s ease; }
 }
 .sb-brand { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .sb-logo { background: #fff; border-radius: 10px; padding: 6px 10px; flex: 1; min-width: 0; }
@@ -324,8 +324,52 @@ body.sb-collapsed { --sb-w: 76px; }
 .sb-item { position: relative; width: 100%; display: flex; align-items: center; gap: 11px; height: 38px; padding: 0 10px; border-radius: 9px;
   font-size: 13.5px; font-weight: 500; color: #cfd8ff; text-align: left; }
 .sb-item:hover { background: rgba(255,255,255,.08); color: #fff; }
-.sb-item.is-active { background: rgba(255,255,255,.14); color: #fff; font-weight: 700; }
-.sb-item.is-active::before { content: ''; position: absolute; left: -4px; top: 8px; bottom: 8px; width: 4px; border-radius: 0 4px 4px 0; background: #38bdf8; }
+.sb-item.is-active { background: #243D6B; color: #fff; font-weight: 700; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.sb-item.is-active::before { content: ''; position: absolute; left: -4px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: #8fb3ff; }
+.sb-item:focus-visible, .sb-ghead:focus-visible { outline: 2px solid #8fb3ff; outline-offset: -2px; }
+
+/* ---- Dashboard + accordion groups ---- */
+.sb-dash { margin-bottom: 6px; }
+.sb-group { margin-top: 2px; }
+.sb-group.hidden { display: none; }
+.sb-ghead { position: relative; width: 100%; display: flex; align-items: center; gap: 11px; height: 38px; padding: 0 10px; border-radius: 9px;
+  font-size: 13px; font-weight: 700; letter-spacing: .01em; color: #b8c5f0; text-align: left; transition: background-color .15s, color .15s; }
+.sb-ghead:hover { background: rgba(255,255,255,.08); color: #fff; }
+.sb-ghead .sb-label { flex: 1; }
+.sb-chev { width: 15px; height: 15px; flex: none; opacity: .75; transition: transform .28s ease; }
+.sb-group.is-open > .sb-ghead { color: #fff; }
+.sb-group.is-open > .sb-ghead .sb-chev { transform: rotate(90deg); }
+/* the page that's open sits in this group: marker on the header while the group is closed */
+.sb-group.has-active:not(.is-open) > .sb-ghead { color: #fff; }
+.sb-group.has-active:not(.is-open) > .sb-ghead::after { content: ''; position: absolute; right: 32px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
+  border-radius: 99px; background: #8fb3ff; }
+.sb-gbody { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s ease, opacity .28s ease; opacity: 0; }
+.sb-group.is-open > .sb-gbody { grid-template-rows: 1fr; opacity: 1; }
+.sb-ginner { overflow: hidden; min-height: 0; margin-left: -4px; padding-left: 4px; }
+.sb-sub { padding-left: 22px; font-size: 13px; }
+.sb-sub .sb-ico { width: 17px; height: 17px; }
+@media (prefers-reduced-motion: reduce) { .sb-gbody, .sb-chev { transition: none; } }
+
+/* collapsed sidebar: icons only; groups open as a pop-out menu instead */
+body.sb-collapsed .sb-gbody, body.sb-collapsed .sb-chev { display: none; }
+body.sb-collapsed .sb-ghead { justify-content: center; padding: 0; }
+body.sb-collapsed .sb-group.has-active > .sb-ghead { background: #243D6B; }
+body.sb-collapsed .sb-group.has-active > .sb-ghead::after { right: 6px; top: 6px; margin: 0; }
+body.sb-collapsed .sb-ghead[aria-expanded="true"] { background: rgba(255,255,255,.12); color: #fff; }
+
+.sb-fly { position: fixed; z-index: 70; min-width: 230px; max-width: 300px; padding: 8px; border-radius: 12px;
+  background: #0f2157; border: 1px solid rgba(255,255,255,.14); box-shadow: 0 12px 32px rgba(2,6,23,.35); color: #dbe4ff;
+  animation: sbFlyIn .2s ease; }
+.sb-fly[hidden] { display: none; }
+.sb-fly-title { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: #8fa1d8; padding: 4px 8px 6px; }
+.sb-fly .sb-item { height: 36px; }
+body.sb-collapsed .sb-fly .sb-item { justify-content: flex-start; padding: 0 10px; }
+body.sb-collapsed .sb-fly .sb-label { display: block; }
+@keyframes sbFlyIn { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
+.sb-tip { position: fixed; z-index: 75; pointer-events: none; padding: 5px 9px; border-radius: 7px; font-size: 12px; font-weight: 600;
+  color: #fff; background: #0f172a; box-shadow: 0 4px 14px rgba(2,6,23,.3); white-space: nowrap; }
+.sb-tip[hidden] { display: none; }
+.sb-tip::before { content: ''; position: absolute; left: -4px; top: 50%; margin-top: -4px; border: 4px solid transparent; border-left: 0; border-right-color: #0f172a; }
 .sb-item.hidden { display: none; }
 .sb-foot { border-top: 1px solid rgba(255,255,255,.12); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .sb-user { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 2px; }
@@ -372,7 +416,8 @@ body.sb-collapsed .sb-user { justify-content: center; }
 
 /* dark mode */
 body.theme-prime .sb { background: var(--pv-deep); border-right: 1px solid var(--pv-border); color: var(--pv-text-3); }
-body.theme-prime .sb-item.is-active { background: var(--pv-surface-2); }
+body.theme-prime .sb-item.is-active, body.theme-prime.sb-collapsed .sb-group.has-active > .sb-ghead { background: var(--pv-surface-2); }
+body.theme-prime .sb-fly { background: var(--pv-surface); border-color: var(--pv-border); }
 body.theme-prime .sb-item.is-active::before { background: var(--pv-accent); }
 body.theme-prime .sb-topbar { background: rgba(15,23,30,.92); border-bottom-color: var(--pv-border); }
 body.theme-prime .sb-title { color: var(--pv-text); }

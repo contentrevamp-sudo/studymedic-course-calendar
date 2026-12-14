@@ -464,6 +464,10 @@ function enterApp() {
     document.getElementById('tab-btn-activity').classList.remove('hidden');
   }
   if (typeof applyBatchPermissions === 'function') applyBatchPermissions();
+  if (typeof prefsRestore === 'function') prefsRestore();
+  // Clean start: Dashboard selected, nothing else opened, no previous page restored.
+  activeHomeTab = 'my';
+  switchHomeTab('my');
   showView('view-home');
   loadCatalog().then(() => populateCourseDropdowns());
 }
@@ -475,7 +479,7 @@ function showView(viewId) {
 }
 
 const HOME_TABS = ['my', 'batches', 'mentors', 'today', 'calendar', 'report', 'streams', 'mgmt', 'activity'];
-let activeHomeTab = 'batches';
+let activeHomeTab = 'my';   // every sign-in lands on the Dashboard
 
 function switchHomeTab(tab) {
   activeHomeTab = tab;
