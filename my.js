@@ -8,11 +8,12 @@
 let myState = { who: null, days: 14, batchFilter: 'active', defaultDone: false };
 
 const myEsc = s => (typeof esc === 'function' ? esc(s) : String(s ?? ''));
-const myCanViewOthers = () => currentUser && ['SuperAdmin', 'TeamLead', 'Manager'].includes(currentUser.role);
+const myCanViewOthers = () => currentUser && ['SuperAdmin', 'TeamLead', 'Manager', 'DocumentController'].includes(currentUser.role);
+const myAllRoles = () => !!currentUser && ['Manager', 'DocumentController'].includes(currentUser.role);
 // "Whole team" covers every batch. SuperAdmins and Managers start there; others start on their own batches.
 const MY_ALL = '__all';
-const myIsAllView = who => !!currentUser && (who === MY_ALL || (currentUser.role === 'Manager' && who === currentUser.user_id));
-const myDefaultWho = () => (currentUser && ['SuperAdmin', 'Manager'].includes(currentUser.role) ? MY_ALL : currentUser.user_id);
+const myIsAllView = who => !!currentUser && (who === MY_ALL || (myAllRoles() && who === currentUser.user_id));
+const myDefaultWho = () => (currentUser && ['SuperAdmin', 'Manager', 'DocumentController'].includes(currentUser.role) ? MY_ALL : currentUser.user_id);
 const myNowMin = () => Date.now() / 60000;
 const myEnded = s => { const [, e] = sessionUtcRange(s.session_date, s.start_time, s.end_time, s.timezone); return e <= myNowMin(); };
 const myMentors = s => s.is_tbc || !(s.mentor_ids || []).length ? '' :
@@ -68,14 +69,14 @@ function renderMyDashboard() {
   const person = who === MY_ALL ? 'Whole team' : who === currentUser.user_id ? currentUser.full_name : (staffCache.find(u => u.user_id === who) || {}).full_name || who;
 
   // ---- header + person picker
-  const team = staffCache.filter(u => u.is_active !== false && ['Coordinator', 'TeamLead', 'SuperAdmin', 'Manager'].includes(u.role))
+  const team = staffCache.filter(u => u.is_active !== false && ['Coordinator', 'TeamLead', 'SuperAdmin', 'Manager', 'DocumentController'].includes(u.role))
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
   const picker = myCanViewOthers() ? `
     <label class="text-xs font-semibold text-slate-500">Viewing
       <select onchange="myState.who = this.value; renderMyDashboard(); if (typeof prefsSave === 'function') prefsSave()" class="ml-1 border border-slate-300 rounded-lg px-2 py-1.5 text-sm text-slate-800">
         <option value="${MY_ALL}" ${who === MY_ALL ? 'selected' : ''}>All batches (whole team)</option>
-        ${currentUser.role === 'Manager' ? '' : `<option value="${myEsc(currentUser.user_id)}" ${who === currentUser.user_id ? 'selected' : ''}>Me (${myEsc(currentUser.full_name)})</option>`}
-        ${team.filter(u => u.user_id !== currentUser.user_id).map(u => `<option value="${myEsc(u.user_id)}" ${u.user_id === who ? 'selected' : ''}>${myEsc(u.full_name)} · ${myEsc(u.role === 'TeamLead' ? 'Team Lead' : u.role)}</option>`).join('')}
+        ${myAllRoles() ? '' : `<option value="${myEsc(currentUser.user_id)}" ${who === currentUser.user_id ? 'selected' : ''}>Me (${myEsc(currentUser.full_name)})</option>`}
+        ${team.filter(u => u.user_id !== currentUser.user_id).map(u => `<option value="${myEsc(u.user_id)}" ${u.user_id === who ? 'selected' : ''}>${myEsc(u.full_name)} · ${myEsc(roleLabel(u.role))}</option>`).join('')}
       </select></label>` : '';
 
   const tile = (n, label, sub, tone, target) => `

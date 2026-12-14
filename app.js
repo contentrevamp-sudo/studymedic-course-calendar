@@ -452,7 +452,7 @@ document.getElementById('change-password-form').addEventListener('submit', async
 function enterApp() {
   document.getElementById('app-shell').classList.remove('hidden');
   document.getElementById('header-user-info').textContent =
-    `Logged in as ${currentUser.full_name} (${currentUser.user_id} • ${currentUser.role})`;
+    `Logged in as ${currentUser.full_name} (${currentUser.user_id} • ${roleLabel(currentUser.role)})`;
   if (['SuperAdmin', 'TeamLead'].includes(currentUser.role)) {
     document.getElementById('btn-admin-mentors').classList.remove('hidden');
     document.getElementById('btn-tab-add-mentor').classList.remove('hidden');
@@ -1192,6 +1192,9 @@ async function updateSessionStatus(sessionId, newStatus) {
   openBatchWorkspace(activeBatch.id);
 }
 
+// Role names as people read them.
+function roleLabel(r) { return ({ TeamLead: 'Team Lead', DocumentController: 'Document Controller', SuperAdmin: 'SuperAdmin' })[r] || r || ''; }
+
 // ==================== SUPERADMIN ====================
 function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
 function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
@@ -1208,9 +1211,10 @@ async function openUsersModal() {
     <div class="p-3 flex items-center justify-between gap-2 text-sm">
       <div>
         <p class="font-semibold">${esc(u.full_name)} <span class="text-xs font-mono text-blue-800">(${esc(u.user_id)})</span></p>
-        <p class="text-xs text-slate-500">Role: ${esc(u.role)} • Courses: ${Array.isArray(u.assigned_courses) && u.assigned_courses.length ? esc(u.assigned_courses.join(', ')) : 'All'}</p>
+        <p class="text-xs text-slate-500">Role: ${esc(roleLabel(u.role))} • Courses: ${Array.isArray(u.assigned_courses) && u.assigned_courses.length ? esc(u.assigned_courses.join(', ')) : 'All'}</p>
         ${u.role === 'SuperAdmin' ? '<p class="text-xs text-emerald-700 mt-1">Can create and edit all batches</p>' :
-          u.role === 'Manager' ? '<p class="text-xs text-blue-700 mt-1">Sees every batch, session and report; can\'t change anything</p>' : `
+          u.role === 'Manager' ? '<p class="text-xs text-blue-700 mt-1">Sees every batch, session and report; can\'t change anything</p>' :
+          u.role === 'DocumentController' ? '<p class="text-xs text-blue-700 mt-1">Sees every batch; adds, edits and reschedules sessions, assigns mentors and updates session status on any batch. Can\'t create, edit or delete batches.</p>' : `
         <div class="flex flex-wrap gap-x-4 gap-y-1 mt-1.5">
           <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
             <input type="checkbox" class="h-4 w-4" ${u.can_create_batch ? 'checked' : ''} onchange="setUserBatchPermission('${esc(u.id)}', this.closest('div'))" data-perm="create"> Can create batches</label>

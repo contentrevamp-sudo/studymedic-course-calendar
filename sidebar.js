@@ -161,7 +161,7 @@ function sbInit() {
   document.getElementById('sb-activity').classList.toggle('hidden', !admin);
   document.getElementById('sb-admin-sec').classList.toggle('hidden', !admin);
   document.getElementById('sb-user-name').textContent = currentUser.full_name || currentUser.user_id;
-  document.getElementById('sb-user-role').textContent = `${currentUser.user_id} · ${currentUser.role === 'TeamLead' ? 'Team Lead' : currentUser.role}`;
+  document.getElementById('sb-user-role').textContent = `${currentUser.user_id} · ${roleLabel(currentUser.role)}`;
   document.getElementById('sb-avatar').textContent = String(currentUser.full_name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
   let saved = null;
   try { saved = localStorage.getItem(SB_STATE_KEY); } catch (_) {}

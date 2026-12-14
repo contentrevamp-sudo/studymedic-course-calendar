@@ -795,7 +795,10 @@ function nbKdCollect() {
 // ---------- Key dates on the batch page ----------
 const kdState = { msg: '', batchId: null };
 
+const kdViewOnly = () => !!currentUser && ['Manager', 'DocumentController'].includes(currentUser.role);
+
 async function saveBatchKeyDate() {
+  if (kdViewOnly()) return;
   if (!activeBatch) return;
   const sel = document.getElementById('bkd-label').value;
   const label = sel === 'Other' ? document.getElementById('bkd-other').value.trim() : sel;
@@ -851,7 +854,7 @@ async function renderBatchKeyDates() {
   tags.innerHTML = upcoming.slice(0, 5).map(k => {
     const dl = daysFromToday(k.event_date);
     return `<span class="text-xs font-semibold px-2.5 py-1 rounded bg-purple-500/20 text-purple-100">📌 ${esc(k.label)}: ${esc(niceDate(k.event_date))} ${dl > 0 ? `(${dl} days)` : dl === 0 ? '(today)' : '(ongoing)'}</span>`;
-  }).join('') + `<button type="button" onclick="document.getElementById('ws-kd-card').scrollIntoView({behavior:'smooth', block:'start'}); document.getElementById('bkd-date')?.focus()" class="text-xs font-semibold px-2.5 py-1 rounded border border-purple-300/50 text-purple-100 hover:bg-purple-500/30">＋ Add key date</button>`;
+  }).join('') + (kdViewOnly() ? '' : `<button type="button" onclick="document.getElementById('ws-kd-card').scrollIntoView({behavior:'smooth', block:'start'}); document.getElementById('bkd-date')?.focus()" class="text-xs font-semibold px-2.5 py-1 rounded border border-purple-300/50 text-purple-100 hover:bg-purple-500/30">＋ Add key date</button>`);
 
   card.innerHTML = `
     <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
@@ -877,7 +880,7 @@ async function renderBatchKeyDates() {
           ${canDelete(k) ? `<button type="button" onclick="deleteKeyDate('${esc(k.id)}')" class="px-2 py-1 rounded border border-red-200 bg-white text-red-700 text-[11px] font-semibold">Remove</button>` : ''}
         </div>`; }).join('')}
     </div>
-    <form onsubmit="event.preventDefault(); saveBatchKeyDate();" class="grid grid-cols-2 md:grid-cols-12 gap-2 items-end p-3 rounded-lg bg-slate-50 border border-slate-200">
+    ${kdViewOnly() ? '<p class="text-xs text-slate-500">Key dates are added by Coordinators, Team Leads and SuperAdmins.</p>' : `<form onsubmit="event.preventDefault(); saveBatchKeyDate();" class="grid grid-cols-2 md:grid-cols-12 gap-2 items-end p-3 rounded-lg bg-slate-50 border border-slate-200">
       <div class="col-span-2 md:col-span-3">
         <label class="block text-[11px] font-semibold text-slate-600 mb-1">What *</label>
         <select id="bkd-label" onchange="document.getElementById('bkd-other').classList.toggle('hidden', this.value !== 'Other')" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white">${kdLabelOptions(mine.some(k => k.label === 'Exam Date') ? 'Results Date' : 'Exam Date')}</select>
@@ -898,7 +901,7 @@ async function renderBatchKeyDates() {
       <div class="col-span-2 md:col-span-2">
         <button type="submit" class="w-full px-3 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 text-white text-xs font-semibold">+ Add key date</button>
       </div>
-    </form>`;
+    </form>`}`;
 }
 
 

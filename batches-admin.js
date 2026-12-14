@@ -13,13 +13,16 @@ const beState = { id: null, orig: null, f: null, autoName: true, err: '', busy: 
 // Whose batch it is (also decides who may add / change its sessions).
 function canEditBatchSessions(b) {
   if (!currentUser || !b) return false;
-  if (['SuperAdmin', 'TeamLead'].includes(currentUser.role)) return true;
+  if (['SuperAdmin', 'TeamLead', 'DocumentController'].includes(currentUser.role)) return true;
   return b.coordinator_id === currentUser.user_id || (currentUser.assigned_courses || []).includes(b.course_name);
 }
 // Permissions the SuperAdmin sets per user in Manage Users (blank = the role's default).
+// Managers and Document Controllers never create or edit batch details.
+const VIEW_BATCH_ONLY_ROLES = ['Manager', 'DocumentController'];
 const userCanCreateBatch = () => !!currentUser && (currentUser.role === 'SuperAdmin' ||
-  (currentUser.can_create_batch ?? currentUser.role === 'TeamLead'));
-const userCanEditBatches = () => !!currentUser && (currentUser.role === 'SuperAdmin' || (currentUser.can_edit_batch ?? true));
+  (!VIEW_BATCH_ONLY_ROLES.includes(currentUser.role) && (currentUser.can_create_batch ?? currentUser.role === 'TeamLead')));
+const userCanEditBatches = () => !!currentUser && (currentUser.role === 'SuperAdmin' ||
+  (!VIEW_BATCH_ONLY_ROLES.includes(currentUser.role) && (currentUser.can_edit_batch ?? true)));
 // Edit batch (details): needs the edit permission and the batch has to be theirs.
 function canEditBatch(b) { return userCanEditBatches() && canEditBatchSessions(b); }
 
