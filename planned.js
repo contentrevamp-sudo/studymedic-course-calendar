@@ -6,8 +6,6 @@
 
 const PLANNED_PAGES = {
   payout: { title: 'Mentor Payout', group: 'Mentor Hub', ico: '💳' },
-  teamdir: { title: 'Team Directory', group: 'Team Management', ico: '🧑‍🤝‍🧑' },
-  tasks: { title: 'Task Assignments', group: 'Team Management', ico: '✅' },
   kra: { title: 'Performance & KRA', group: 'Team Management', ico: '🎯' },
   errors: { title: 'Error Tracker', group: 'Team Management', ico: '🐞' },
   pulse: { title: 'Weekly Pulse Report', group: 'Team Management', ico: '📈' },

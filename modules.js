@@ -36,6 +36,8 @@ function renderExtraTab(tab) {
   else if (tab === 'mgmt' && typeof renderReportsTab === 'function') renderReportsTab();
   else if (tab === 'access' && typeof renderAccessPage === 'function') renderAccessPage();
   else if (tab === 'mentordir' && typeof renderMentorDirectory === 'function') renderMentorDirectory();
+  else if (tab === 'teamdir' && typeof renderTeamDirectory === 'function') renderTeamDirectory(true);
+  else if (tab === 'tasks' && typeof renderTasksPage === 'function') { tasksCache = null; renderTasksPage(); }
   else if (typeof PLANNED_PAGES !== 'undefined' && PLANNED_PAGES[tab]) renderPlannedPage(tab);
 }
 
@@ -918,7 +920,7 @@ async function renderBatchKeyDates() {
 // ==================== 4. ACTIVITY LOG (SuperAdmin only) ====================
 // The database writes every entry itself; this screen only reads them.
 const ACT_PAGE = 100;
-const ACT_ENTITIES = ['Batch', 'Session', 'Key date', 'Mentor', 'Stream owner', 'Course list', 'Duration list', 'User', 'Sign-in'];
+const ACT_ENTITIES = ['Batch', 'Session', 'Key date', 'Mentor', 'Stream owner', 'Course list', 'Duration list', 'User', 'Task', 'Sign-in'];
 const ACT_ACTIONS = ['Created', 'Updated', 'Deleted', 'Signed in', 'Sign-in failed', 'Signed out'];
 const isAdmin = () => can('activity_log');
 const actState = { from: null, to: null, user: '', entity: '', action: '', q: '', rows: [], more: false, loading: false, open: new Set(), msg: '' };

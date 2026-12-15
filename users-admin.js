@@ -220,7 +220,7 @@ function accFilteredUsers() {
     if (accState.status === 'inactive' && u.is_active) return false;
     if (accState.status === 'exceptions' && !(u.overrides || []).length) return false;
     if (!q) return true;
-    return [u.full_name, u.user_id, u.employee_id, u.email, u.phone, accRoleName(u.role), u.department, ...(u.assigned_courses || [])].join(' ').toLowerCase().includes(q);
+    return [u.full_name, u.user_id, u.employee_id, u.email, u.phone, u.designation, accRoleName(u.role), u.department, ...(u.assigned_courses || [])].join(' ').toLowerCase().includes(q);
   });
 }
 function accRenderUserList() { const el = document.getElementById('acc-user-list'); if (el) el.innerHTML = accUserListHtml(); }
@@ -240,7 +240,7 @@ function accUserListHtml() {
       return `<tr class="acc-row" tabindex="0" onclick="accOpenProfile('${u.id}')" onkeydown="if(event.key==='Enter')accOpenProfile('${u.id}')">
         <td><div class="flex items-center gap-3"><span class="acc-avatar ${u.is_active ? '' : 'is-off'}">${esc(accInitials(u.full_name))}</span>
           <div class="min-w-0"><div class="font-semibold text-slate-900 truncate">${esc(u.full_name)}${u.id === currentUser.id ? ' <span class="text-xs font-normal text-slate-400">(you)</span>' : ''}</div>
-          <div class="text-xs font-mono text-blue-800">${esc(u.user_id)}${u.employee_id ? ` <span class="font-sans text-slate-500">· Emp ${esc(u.employee_id)}</span>` : ''}${u.department ? ` <span class="font-sans text-slate-500">· ${esc(u.department)}</span>` : ''}</div>
+          <div class="text-xs font-mono text-blue-800">${esc(u.user_id)}${u.employee_id ? ` <span class="font-sans text-slate-500">· Emp ${esc(u.employee_id)}</span>` : ''}${u.designation || u.department ? ` <span class="font-sans text-slate-500">· ${esc([u.designation, u.department].filter(Boolean).join(', '))}</span>` : ''}</div>
           ${u.email || u.phone ? `<div class="text-[11px] text-slate-500 truncate">${[u.email, u.phone].filter(Boolean).map(esc).join(' · ')}</div>` : ''}</div></div></td>
         <td><span class="acc-role ${u.role === 'SuperAdmin' ? 'is-admin' : ''}">${esc(accRoleName(u.role))}</span></td>
         <td class="text-xs text-slate-600 max-w-[180px] truncate" title="${esc(accCoursesText(u))}">${esc(accCoursesText(u))}</td>
@@ -264,7 +264,8 @@ async function accAddUser() {
         <label class="acc-lbl">Employee ID <span class="font-normal text-slate-400">(optional)</span><input name="emp" class="acc-in uppercase" maxlength="30" autocomplete="off"></label>
         <label class="acc-lbl">Email <span class="font-normal text-slate-400">(optional)</span><input name="email" type="email" class="acc-in" autocomplete="off" placeholder="name@studymedic.com"></label>
         <label class="acc-lbl">Phone number <span class="font-normal text-slate-400">(optional)</span><input name="phone" type="tel" class="acc-in" autocomplete="off" placeholder="+91 98765 43210"></label>
-        <label class="acc-lbl">Department <span class="font-normal text-slate-400">(optional)</span><input name="dept" class="acc-in" placeholder="e.g. Operations"></label>
+        <label class="acc-lbl">Designation <span class="font-normal text-slate-400">(optional)</span><input name="desig" class="acc-in" placeholder="e.g. Operations Coordinator"></label>
+        <label class="acc-lbl">Division / department <span class="font-normal text-slate-400">(optional)</span><input name="dept" class="acc-in" placeholder="e.g. Operations Team"></label>
         <label class="acc-lbl sm:col-span-2">Initial password<input name="pw" required minlength="8" class="acc-in font-mono" value="${accGenPassword()}"></label>
       </div>
       <fieldset><legend class="acc-lbl">Assigned courses <span class="font-normal text-slate-400">(optional)</span></legend>
@@ -276,7 +277,8 @@ async function accAddUser() {
   const res = await accRpc('admin_create_user', {
     p_user_id: v.uid.trim().toUpperCase(), p_full_name: v.name.trim(), p_role: v.role,
     p_courses: courses.filter(c => v['c_' + c]), p_password: v.pw, p_department: v.dept || null,
-    p_email: (v.email || '').trim() || null, p_phone: (v.phone || '').trim() || null, p_employee_id: (v.emp || '').trim() || null
+    p_email: (v.email || '').trim() || null, p_phone: (v.phone || '').trim() || null, p_employee_id: (v.emp || '').trim() || null,
+    p_designation: (v.desig || '').trim() || null
   });
   if (!res) return;
   accToast(`User ${v.uid.trim().toUpperCase()} created. Share the initial password with them privately.`);
@@ -303,7 +305,7 @@ function accOpenProfile(id) {
   if (!u) return;
   accState.profile = id;
   accState.pDraft = { full_name: u.full_name, department: u.department || '', courses: [...(u.assigned_courses || [])], role: u.role,
-    email: u.email || '', phone: u.phone || '', employee_id: u.employee_id || '' };
+    email: u.email || '', phone: u.phone || '', employee_id: u.employee_id || '', designation: u.designation || '' };
   accState.pOver = accOverMap(u);
   if (!accState.pTab) accState.pTab = 'personal';
   accRenderProfile();
@@ -325,7 +327,7 @@ function accDetailsDirty() {
   const u = accUser(accState.profile), d = accState.pDraft;
   if (!u || !d) return false;
   return d.full_name.trim() !== u.full_name || (d.department || '') !== (u.department || '') ||
-    d.email.trim().toLowerCase() !== (u.email || '') || d.phone.trim() !== (u.phone || '') || d.employee_id.trim().toUpperCase() !== (u.employee_id || '') ||
+    d.designation.trim() !== (u.designation || '') || d.email.trim().toLowerCase() !== (u.email || '') || d.phone.trim() !== (u.phone || '') || d.employee_id.trim().toUpperCase() !== (u.employee_id || '') ||
     [...d.courses].sort().join('|') !== [...(u.assigned_courses || [])].sort().join('|');
 }
 const accProfileDirty = () => accPermsDirty() || accDetailsDirty() || (accState.pDraft && accState.pDraft.role !== (accUser(accState.profile) || {}).role);
@@ -386,7 +388,8 @@ function accPersonalHtml(u) {
       <label class="acc-lbl">Full name<input class="acc-in" value="${esc(d.full_name)}" oninput="accState.pDraft.full_name=this.value"></label>
       <label class="acc-lbl">User ID<input class="acc-in font-mono bg-slate-50" value="${esc(u.user_id)}" readonly title="User IDs can't be changed: batches and history refer to them."></label>
       <label class="acc-lbl">Employee ID<input class="acc-in uppercase" maxlength="30" value="${esc(d.employee_id)}" oninput="accState.pDraft.employee_id=this.value"></label>
-      <label class="acc-lbl">Department<input class="acc-in" value="${esc(d.department)}" placeholder="e.g. Operations, Academics" oninput="accState.pDraft.department=this.value"></label>
+      <label class="acc-lbl">Designation<input class="acc-in" value="${esc(d.designation)}" placeholder="e.g. Sr. Operations Coordinator" oninput="accState.pDraft.designation=this.value"></label>
+      <label class="acc-lbl">Division / department<input class="acc-in" value="${esc(d.department)}" placeholder="e.g. Operations Team" oninput="accState.pDraft.department=this.value"></label>
       <label class="acc-lbl">Email<input type="email" class="acc-in" value="${esc(d.email)}" placeholder="name@studymedic.com" oninput="accState.pDraft.email=this.value"></label>
       <label class="acc-lbl">Phone number<input type="tel" class="acc-in" value="${esc(d.phone)}" placeholder="+91 98765 43210" oninput="accState.pDraft.phone=this.value"></label>
     </div>
@@ -414,7 +417,7 @@ async function accSaveDetails() {
   if (!accDetailsDirty()) return accToast('Nothing to save.');
   // Empty text clears a field; the database keeps a field only when it isn't sent at all.
   const ok = await accRpc('admin_update_user', { p_id: u.id, p_full_name: d.full_name.trim(), p_role: u.role, p_courses: d.courses, p_department: d.department || null,
-    p_email: d.email.trim(), p_phone: d.phone.trim(), p_employee_id: d.employee_id.trim() });
+    p_email: d.email.trim(), p_phone: d.phone.trim(), p_employee_id: d.employee_id.trim(), p_designation: d.designation.trim() });
   if (!ok) return;
   accToast('Details saved.');
   await accReloadKeepProfile();

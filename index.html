@@ -95,8 +95,8 @@
       <div class="sb-group hidden" data-group="team">
         <button aria-label="Team Management" type="button" class="sb-ghead" data-tip="Team Management" aria-expanded="false" aria-controls="sbg-team" onclick="sbToggleGroup('team')"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg><span class="sb-label">Team Management</span><svg class="sb-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
         <div class="sb-gbody" id="sbg-team" role="group" aria-label="Team Management"><div class="sb-ginner">
-          <button aria-label="Team Directory" type="button" data-sbtab="teamdir" onclick="sbGo('teamdir')" data-tip="Team Directory" class="sb-item sb-sub hidden"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="sb-label">Team Directory</span><span class="sb-soon" title="Coming soon" aria-hidden="true"></span></button>
-          <button aria-label="Task Assignments" type="button" data-sbtab="tasks" onclick="sbGo('tasks')" data-tip="Task Assignments" class="sb-item sb-sub hidden"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg><span class="sb-label">Task Assignments</span><span class="sb-soon" title="Coming soon" aria-hidden="true"></span></button>
+          <button aria-label="Team Directory" type="button" data-sbtab="teamdir" onclick="sbGo('teamdir')" data-tip="Team Directory" class="sb-item sb-sub hidden"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="sb-label">Team Directory</span></button>
+          <button aria-label="Task Assignments" type="button" data-sbtab="tasks" onclick="sbGo('tasks')" data-tip="Task Assignments" class="sb-item sb-sub hidden"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg><span class="sb-label">Task Assignments</span></button>
           <button aria-label="Performance &amp; KRA" type="button" data-sbtab="kra" onclick="sbGo('kra')" data-tip="Performance &amp; KRA" class="sb-item sb-sub hidden"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span class="sb-label">Performance &amp; KRA</span><span class="sb-soon" title="Coming soon" aria-hidden="true"></span></button>
           <button aria-label="Error Tracker" type="button" data-sbtab="errors" onclick="sbGo('errors')" data-tip="Error Tracker" class="sb-item sb-sub hidden"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg><span class="sb-label">Error Tracker</span><span class="sb-soon" title="Coming soon" aria-hidden="true"></span></button>
           <button aria-label="Weekly Pulse Report" type="button" data-sbtab="pulse" onclick="sbGo('pulse')" data-tip="Weekly Pulse Report" class="sb-item sb-sub hidden"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="sb-label">Weekly Pulse Report</span><span class="sb-soon" title="Coming soon" aria-hidden="true"></span></button>
@@ -248,6 +248,8 @@
         </button>
         <button onclick="switchHomeTab('access')" id="tab-btn-access" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">Manage Users</button>
         <button onclick="switchHomeTab('mentordir')" id="tab-btn-mentordir" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">Mentor Directory</button>
+        <button onclick="switchHomeTab('teamdir')" id="tab-btn-teamdir" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">Team Directory</button>
+        <button onclick="switchHomeTab('tasks')" id="tab-btn-tasks" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">Task Assignments</button>
       </div>
 
       <!-- Tab 1: Batches Table -->
@@ -340,6 +342,8 @@
       <div id="home-tab-sent" class="hidden"></div>
       <div id="home-tab-access" class="hidden"></div>
       <div id="home-tab-mentordir" class="hidden"></div>
+      <div id="home-tab-teamdir" class="hidden"></div>
+      <div id="home-tab-tasks" class="hidden"></div>
     </main>
 
     <!-- VIEW B: CREATE NEW BATCH PAGE -->
@@ -670,6 +674,8 @@
       <button type="button" onclick="mobileGo('mentors')" class="msheet-btn">👩‍⚕️ Mentor Occupancy &amp; Availability</button>
       <button type="button" onclick="mobileGo('report')" class="msheet-btn">📊 Mentor Assignment Report</button>
       <button type="button" onclick="mobileGo('mentordir')" class="hidden msheet-btn">📇 Mentor Directory</button>
+      <button type="button" onclick="mobileGo('teamdir')" class="hidden msheet-btn">🧑‍🤝‍🧑 Team Directory</button>
+      <button type="button" onclick="mobileGo('tasks')" class="hidden msheet-btn">✅ Task Assignments</button>
       <button type="button" onclick="mobileGo('streams')" class="msheet-btn">🧭 Owners &amp; Key Dates</button>
       <button type="button" id="msheet-admin-mentors" onclick="closeMobileMenu(); openNewMentor()" class="hidden msheet-btn">＋ Add Mentor</button>
       <button type="button" id="msheet-admin-users" onclick="closeMobileMenu(); showView('view-home'); switchHomeTab('access')" class="hidden msheet-btn">👥 Manage Users</button>
@@ -776,6 +782,8 @@
   <script src="sidebar.js"></script>
   <script src="dateinput.js"></script>
   <script src="notifications.js"></script>
+  <script src="tasks.js"></script>
+  <script src="teamdir.js"></script>
   <script src="theme-toggle.js"></script>
   <script src="mobile.js"></script>
   <script src="planned.js"></script>
