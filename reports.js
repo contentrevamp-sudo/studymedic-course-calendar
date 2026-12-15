@@ -35,7 +35,8 @@ const RPT_BUCKETS = [
 const rptState = { report: 'summary', preset: 'this_month', from: '', to: '', course: 'ALL', stream: 'ALL', coord: 'ALL', tl: 'ALL', stage: 'ALL',
                    showIdle: true, regLimit: 300, log: null, logKey: '' };
 
-const canSeeReports = () => currentUser && ['SuperAdmin', 'TeamLead', 'Manager'].includes(currentUser.role);
+registerModule({ key: 'reports', name: 'Management Reports', category: 'Planning', description: 'Management reports and downloads', actions: ['view', 'export'], sort: 120, tabs: ['mgmt'] });
+const canSeeReports = () => can('reports');
 
 // ---------- dates ----------
 const rIso = d => localDateStr(d);
@@ -455,7 +456,7 @@ function buildTeam() {
     'Sessions in period', 'Sessions per week', 'Conducted', 'Awaiting confirmation', 'Mentor TBC', 'Confirmation rate', 'Sessions next 7 days', 'Past sessions not updated'];
   const data = rows.map(r => [r.u.user_id, r.u.full_name, r.u.role, r.u.is_active === false ? 'No' : 'Yes', r.streams, r.asCo, r.asTl, r.running, r.upcoming, r.completed, r.dropped,
     r.ses, r.perWeek, r.c.conducted, r.c.pending, r.c.tbc, rPctTxt(r.confirm), r.next7, r.stale]);
-  const screen = rows.map(r => [`<div class="font-semibold text-slate-900">${esc(r.u.full_name)}</div><div class="text-[11px] text-slate-500">${esc(r.u.user_id)} · ${esc(r.u.role)}${r.u.is_active === false ? ' · inactive' : ''}</div>`,
+  const screen = rows.map(r => [`<div class="font-semibold text-slate-900">${esc(r.u.full_name)}</div><div class="text-[11px] text-slate-500">${esc(r.u.user_id)} · ${esc(roleLabel(r.u.role))}${r.u.is_active === false ? ' · inactive' : ''}</div>`,
     r.streams, `🟢 ${r.running} &nbsp;🔵 ${r.upcoming} &nbsp;⚪ ${r.completed}${r.dropped ? ` &nbsp;🔴 ${r.dropped}` : ''}`, `<b>${r.ses}</b> <span class="text-[11px] text-slate-500">(${r.perWeek}/wk)</span>`,
     rBar(r.confirm), r.c.pending + r.c.tbc ? `<span class="text-amber-800 font-semibold">${r.c.pending + r.c.tbc}</span>` : '0', r.next7,
     r.stale ? `<span class="text-red-700 font-semibold">${r.stale}</span>` : '0']);
@@ -468,7 +469,7 @@ function buildTeam() {
 }
 
 async function rLoadChangeLog(from, to) {
-  if (!currentUser || currentUser.role !== 'SuperAdmin') return null;
+  if (!can('activity_log')) return null;
   const key = `${from}|${to}`;
   if (rptState.logKey === key && rptState.log) return rptState.log;
   const { data, error } = await db.from('activity_log').select('id, at, user_id, user_name, action, entity, entity_id, batch_id, summary')
@@ -575,8 +576,8 @@ async function renderReportsTab() {
           <p class="text-xs text-slate-500">Live figures from the scheduling database. Generated ${esc(fmtDMYTime(new Date()))} by ${esc(currentUser.full_name)}.</p>
         </div>
         <div class="flex flex-wrap gap-2 rpt-noprint">
-          <button type="button" onclick="rptDownloadCsv()" class="px-3 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg">⬇ CSV (this report)</button>
-          <button type="button" onclick="rptDownloadExcel()" class="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg">⬇ Excel (all reports)</button>
+          ${can('reports', 'export') ? `<button type="button" onclick="rptDownloadCsv()" class="px-3 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg">⬇ CSV (this report)</button>
+          <button type="button" onclick="rptDownloadExcel()" class="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg">⬇ Excel (all reports)</button>` : ''}
           <button type="button" onclick="rptPrint()" class="px-3 py-2 bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold rounded-lg">🖨 Print / PDF</button>
         </div>
       </div>
@@ -613,6 +614,7 @@ async function renderReportsTab() {
 function rFileStamp() { const [f, t] = rRange(); return `${fmtDMY(f)}_to_${fmtDMY(t)}`; }
 
 async function rptDownloadCsv() {
+  if (!can('reports', 'export')) return;
   const res = await RPT_BUILDERS[rptState.report]();
   const sheet = res.sheets[0];
   const head = [[`StudyMEDIC — ${RPT_LIST.find(r => r.key === rptState.report).label}`], [rFilterText()], [`Generated ${fmtDMYTime(new Date())} by ${currentUser.full_name}`], []];
@@ -631,6 +633,7 @@ function rLoadXlsx() {
   });
 }
 async function rptDownloadExcel() {
+  if (!can('reports', 'export')) return;
   let XLSX;
   try { XLSX = await rLoadXlsx(); } catch (e) { alert(e.message); return; }
   const wb = XLSX.utils.book_new();

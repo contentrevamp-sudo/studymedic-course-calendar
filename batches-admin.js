@@ -13,18 +13,18 @@ const beState = { id: null, orig: null, f: null, autoName: true, err: '', busy: 
 // Whose batch it is (also decides who may add / change its sessions).
 function canEditBatchSessions(b) {
   if (!currentUser || !b) return false;
-  if (['SuperAdmin', 'TeamLead', 'DocumentController'].includes(currentUser.role)) return true;
+  if (!can('sessions', 'edit')) return false;
+  if (scopeAll()) return true;
   return b.coordinator_id === currentUser.user_id || (currentUser.assigned_courses || []).includes(b.course_name);
 }
-// Permissions the SuperAdmin sets per user in Manage Users (blank = the role's default).
-// Managers and Document Controllers never create or edit batch details.
-const VIEW_BATCH_ONLY_ROLES = ['Manager', 'DocumentController'];
-const userCanCreateBatch = () => !!currentUser && (currentUser.role === 'SuperAdmin' ||
-  (!VIEW_BATCH_ONLY_ROLES.includes(currentUser.role) && (currentUser.can_create_batch ?? currentUser.role === 'TeamLead')));
-const userCanEditBatches = () => !!currentUser && (currentUser.role === 'SuperAdmin' ||
-  (!VIEW_BATCH_ONLY_ROLES.includes(currentUser.role) && (currentUser.can_edit_batch ?? true)));
-// Edit batch (details): needs the edit permission and the batch has to be theirs.
-function canEditBatch(b) { return userCanEditBatches() && canEditBatchSessions(b); }
+// Batch permissions come from Manage Users → Roles & Permissions (role defaults + individual grants / restrictions).
+const userCanCreateBatch = () => can('batches', 'create');
+const userCanEditBatches = () => can('batches', 'edit');
+// Edit batch (details): needs the edit permission and the batch has to be in the user's scope.
+function canEditBatch(b) {
+  if (!userCanEditBatches() || !b) return false;
+  return scopeAll() || b.coordinator_id === currentUser.user_id || (currentUser.assigned_courses || []).includes(b.course_name);
+}
 
 // Show or hide "Create New Batch" everywhere, then refresh the permissions from the server.
 function applyBatchPermissions() {
@@ -32,16 +32,11 @@ function applyBatchPermissions() {
 }
 async function refreshMyPermissions() {
   if (!currentUser || !db) return;
-  const { data, error } = await db.rpc('app_my_permissions');
-  if (error || !data) return;
-  const changed = currentUser.can_create_batch !== data.can_create_batch || currentUser.can_edit_batch !== data.can_edit_batch;
-  currentUser.can_create_batch = data.can_create_batch;
-  currentUser.can_edit_batch = data.can_edit_batch;
-  try { localStorage.setItem('sm_current_user', JSON.stringify(currentUser)); } catch (_) {}
+  const changed = await loadMyAccess();
   applyBatchPermissions();
-  if (changed && typeof renderBatchesTable === 'function') renderBatchesTable();
+  if (changed) { applyAccessUI(); if (typeof renderBatchesTable === 'function') renderBatchesTable(); }
 }
-const canReassignBatchOwners = () => currentUser && ['SuperAdmin', 'TeamLead'].includes(currentUser.role);
+const canReassignBatchOwners = () => can('batches', 'edit') && scopeAll();
 
 // Same format as Create New Batch: Course_Stream_Duration_[Tag_]MonthYear
 function buildBatchName(f) {
@@ -226,7 +221,7 @@ function renderEditBatch() {
 }
 
 // ---- Delete batch (SuperAdmin only; the database refuses anyone else) ----
-const canDeleteBatches = () => !!currentUser && currentUser.role === 'SuperAdmin';
+const canDeleteBatches = () => can('batches', 'delete');
 
 function beDeleteSection(o) {
   if (!canDeleteBatches()) return '';

@@ -40,16 +40,25 @@ function mobileGo(tab) {
 })();
 
 // ---------- "More" menu ----------
+// Menu items follow the user's permissions (rbac.js).
+function mobileApplyAccess() {
+  if (typeof currentUser === 'undefined' || !currentUser) return;
+  const t = (id, on) => { const el = document.getElementById(id); if (el) el.classList.toggle('hidden', !on); };
+  t('msheet-admin-mentors', can('mentors', 'create'));
+  t('msheet-mgmt', canOpenTab('mgmt'));
+  t('msheet-admin-users', isSuperAdmin());
+  t('msheet-sent', canOpenTab('sent'));
+  t('msheet-activity', canOpenTab('activity'));
+  // Every phone link to a page (menu sheet and bottom bar) follows the page permission.
+  document.querySelectorAll('[onclick*="mobileGo(\'"]').forEach(el => {
+    const m = /mobileGo\('([a-z]+)'\)/.exec(el.getAttribute('onclick'));
+    if (m) el.classList.toggle('hidden', !canOpenTab(m[1]));
+  });
+}
 function openMobileMenu() {
   const user = document.getElementById('header-user-info');
   document.getElementById('mobile-menu-user').textContent = user ? user.textContent : '';
-  const admin = typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'SuperAdmin';
-  const manager = admin || (typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'TeamLead');
-  document.getElementById('msheet-admin-mentors').classList.toggle('hidden', !manager);
-  document.getElementById('msheet-mgmt').classList.toggle('hidden', !(manager || (currentUser && currentUser.role === 'Manager')));
-  document.getElementById('msheet-admin-users').classList.toggle('hidden', !admin);
-  document.getElementById('msheet-sent').classList.toggle('hidden', !(typeof canMarkSent === 'function' && canMarkSent()));
-  document.getElementById('msheet-activity').classList.toggle('hidden', !admin);
+  mobileApplyAccess();
   updateInstallOptions();
   document.getElementById('mobile-menu').classList.remove('hidden');
 }

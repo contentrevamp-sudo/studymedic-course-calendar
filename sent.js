@@ -7,7 +7,8 @@
 //                    after sending the new time; moving it back to the sent time clears it.
 // Only Document Controllers and SuperAdmins can mark; the database ignores anyone else.
 
-const canMarkSent = () => !!currentUser && ['SuperAdmin', 'DocumentController'].includes(currentUser.role);
+registerModule({ key: 'schedule_sent', name: 'Schedule Sent', category: 'Workspace', description: 'Mark session schedules as sent / resent', actions: ['view', 'edit'], sort: 60, tabs: ['sent'] });
+const canMarkSent = () => can('schedule_sent', 'edit');
 const sentState = { filter: 'todo', range: 'upcoming', batch: '', q: '', sel: new Set(), limit: 300, busy: false, msg: '' };
 const SENT_COLS = 'id, sched_status, sched_sent_at, sched_sent_by, sched_sent_date, sched_sent_start, sched_sent_end, sched_note';
 

@@ -34,10 +34,16 @@ function renderExtraTab(tab) {
   else if (tab === 'activity') renderActivityTab();
   else if (tab === 'sent' && typeof renderSentTab === 'function') renderSentTab();
   else if (tab === 'mgmt' && typeof renderReportsTab === 'function') renderReportsTab();
+  else if (tab === 'access' && typeof renderAccessPage === 'function') renderAccessPage();
 }
 
 // ==================== SHARED HELPERS ====================
-const canManage = () => currentUser && ['SuperAdmin', 'TeamLead'].includes(currentUser.role);
+registerModule({ key: 'calendar', name: 'Calendar', category: 'Workspace', description: 'Month / week calendar of sessions', actions: ['view'], sort: 50, tabs: ['calendar'] });
+registerModule({ key: 'mentor_report', name: 'Mentor Assignment Report', category: 'Mentors', description: 'Mentor hours and assignments', actions: ['view', 'export'], sort: 80, tabs: ['report'] });
+registerModule({ key: 'streams', name: 'Streams & Owners', category: 'Planning', description: 'Stream owners (coordinator / team lead per stream)', actions: ['view', 'edit'], sort: 90, tabs: ['streams'] });
+registerModule({ key: 'key_dates', name: 'Key Dates', category: 'Planning', description: 'Exam, mock and revision dates. Creators can edit their own.', actions: ['view', 'create', 'edit', 'delete'], sort: 100, tabs: ['streams'] });
+registerModule({ key: 'activity_log', name: 'Activity Log', category: 'Admin', description: 'History of every change and sign-in', actions: ['view', 'export'], sort: 130, tabs: ['activity'] });
+const canManage = () => can('streams', 'edit');
 const docKey = name => String(name || '').trim().toLowerCase();
 const batchById = id => allBatchesCache.find(b => b.id === id);
 const staffName = id => { const u = staffCache.find(x => x.user_id === id); return u ? u.full_name : id; };
@@ -106,7 +112,7 @@ function calendarItemsByDate() {
 
   if (calState.showSessions) {
     allSessionsCache.forEach(s => {
-      if (currentUser.role !== 'SuperAdmin' && !visibleBatchIds.has(s.batch_id)) return;
+      if (!isSuperAdmin() && !visibleBatchIds.has(s.batch_id)) return;
       if (!calState.showCancelled && s.confirmation_status === 'Cancelled') return;
       const b = batchById(s.batch_id) || {};
       if (!matchStream(b.course_name, b.stream_name)) return;
@@ -413,7 +419,7 @@ function renderMentorReport() {
             <label class="block text-[11px] font-semibold text-slate-600 mb-1" title="Leave empty to use each mentor's own weekly limit (default 15 hours).">Weekly hours limit</label>
             <input type="number" min="1" max="80" placeholder="Mentor's own (15)" value="${esc(repState.weekHours)}" onchange="repState.weekHours=this.value; renderMentorReport()" class="w-32 rounded-lg border border-slate-300 px-2 py-1 text-xs" />
           </div>
-          <button type="button" onclick="exportMentorReport()" class="ml-auto px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Download CSV</button>
+${can('mentor_report', 'export') ? `<button type="button" onclick="exportMentorReport()" class="ml-auto px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Download CSV</button>` : ''}
         </div>
         <p class="text-xs text-slate-500">Showing <b>${esc(niceDate(rep.from))}</b> to <b>${esc(niceDate(rep.to))}</b>. Counts every session that has a mentor assigned, across all courses. Cancelled sessions and sessions marked TBC are left out. Times in different timezones are compared correctly.</p>
       </div>
@@ -560,6 +566,7 @@ function closeMentorSessions() {
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMentorSessions(); });
 
 function exportMentorReport() {
+  if (!can('mentor_report', 'export')) return;
   const rep = buildMentorReport();
   const view = window.__reportView || rep.rows;
   const rows = [['Mentor', 'Code', 'Designation', 'Active', 'Courses / Streams', 'Sessions', 'Hours', 'Busiest week (hrs)', 'Weekly limit (hrs)', 'Busiest day (sessions)', 'Flags', 'Back-to-back details', 'Overlaps', 'Busy days', 'Heavy weeks']];
@@ -646,7 +653,7 @@ function renderStreamsTab() {
               ${peopleRows.length === 0 ? `<tr><td colspan="6" class="py-6 text-center text-slate-500">No one is mapped yet. ${manage ? 'Choose a coordinator and team lead for a stream below.' : ''}</td></tr>` : peopleRows.map(r => `
               <tr class="align-top">
                 <td class="py-2.5 px-3 font-semibold">${esc(r.u.full_name)} <span class="text-[11px] font-mono text-blue-800">(${esc(r.u.user_id)})</span></td>
-                <td class="py-2.5 px-3 text-xs">${esc(r.u.role)}</td>
+                <td class="py-2.5 px-3 text-xs">${esc(roleLabel(r.u.role))}</td>
                 <td class="py-2.5 px-3 text-xs text-slate-600 max-w-[360px]">${esc(r.streamsOwned.join(', ') || '—')}</td>
                 <td class="py-2.5 px-3 font-bold text-emerald-700">${r.c.Active}</td>
                 <td class="py-2.5 px-3 font-bold text-blue-800">${r.c.Upcoming}</td>
@@ -796,7 +803,7 @@ function nbKdCollect() {
 // ---------- Key dates on the batch page ----------
 const kdState = { msg: '', batchId: null };
 
-const kdViewOnly = () => !!currentUser && ['Manager', 'DocumentController'].includes(currentUser.role);
+const kdViewOnly = () => !can('key_dates', 'create');
 
 async function saveBatchKeyDate() {
   if (kdViewOnly()) return;
@@ -849,8 +856,8 @@ async function renderBatchKeyDates() {
   const today = localDateStr();
   const mine = keyDatesCache.filter(k => keyDateAppliesTo(k, activeBatch)).sort((a, b) => a.event_date.localeCompare(b.event_date));
   const upcoming = mine.filter(k => (k.end_date || k.event_date) >= today);
-  const manage = canManage();
-  const canDelete = k => manage || k.created_by === currentUser.user_id;
+  const manage = can('key_dates', 'edit');
+  const canDelete = k => can('key_dates', 'delete') || (k.created_by === currentUser.user_id && can('key_dates', 'create'));
 
   tags.innerHTML = upcoming.slice(0, 5).map(k => {
     const dl = daysFromToday(k.event_date);
@@ -881,7 +888,7 @@ async function renderBatchKeyDates() {
           ${canDelete(k) ? `<button type="button" onclick="deleteKeyDate('${esc(k.id)}')" class="px-2 py-1 rounded border border-red-200 bg-white text-red-700 text-[11px] font-semibold">Remove</button>` : ''}
         </div>`; }).join('')}
     </div>
-    ${kdViewOnly() ? '<p class="text-xs text-slate-500">Key dates are added by Coordinators, Team Leads and SuperAdmins.</p>' : `<form onsubmit="event.preventDefault(); saveBatchKeyDate();" class="grid grid-cols-2 md:grid-cols-12 gap-2 items-end p-3 rounded-lg bg-slate-50 border border-slate-200">
+    ${kdViewOnly() ? '<p class="text-xs text-slate-500">You can view key dates; adding them needs the Key Dates – Create permission.</p>' : `<form onsubmit="event.preventDefault(); saveBatchKeyDate();" class="grid grid-cols-2 md:grid-cols-12 gap-2 items-end p-3 rounded-lg bg-slate-50 border border-slate-200">
       <div class="col-span-2 md:col-span-3">
         <label class="block text-[11px] font-semibold text-slate-600 mb-1">What *</label>
         <select id="bkd-label" onchange="document.getElementById('bkd-other').classList.toggle('hidden', this.value !== 'Other')" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white">${kdLabelOptions(mine.some(k => k.label === 'Exam Date') ? 'Results Date' : 'Exam Date')}</select>
@@ -911,7 +918,7 @@ async function renderBatchKeyDates() {
 const ACT_PAGE = 100;
 const ACT_ENTITIES = ['Batch', 'Session', 'Key date', 'Mentor', 'Stream owner', 'Course list', 'Duration list', 'User', 'Sign-in'];
 const ACT_ACTIONS = ['Created', 'Updated', 'Deleted', 'Signed in', 'Sign-in failed', 'Signed out'];
-const isAdmin = () => currentUser && currentUser.role === 'SuperAdmin';
+const isAdmin = () => can('activity_log');
 const actState = { from: null, to: null, user: '', entity: '', action: '', q: '', rows: [], more: false, loading: false, open: new Set(), msg: '' };
 
 function actDefaultRange() {
@@ -1024,7 +1031,7 @@ function actRowHtml(r, withBatch) {
 function renderActivityTab(keep) {
   const box = document.getElementById('home-tab-activity');
   if (!box) return;
-  if (!isAdmin()) { box.innerHTML = '<div class="bg-white rounded-xl border border-slate-200 p-6 text-sm text-slate-600">Only SuperAdmins can see the activity log.</div>'; return; }
+  if (!isAdmin()) { box.innerHTML = '<div class="bg-white rounded-xl border border-slate-200 p-6 text-sm text-slate-600">You do not have access to the activity log.</div>'; return; }
   actDefaultRange();
   if (!keep) return actLoad(false);
   const users = [...new Map(staffCache.map(u => [u.user_id, u])).values()].sort((a, b) => String(a.full_name).localeCompare(String(b.full_name)));
@@ -1037,7 +1044,7 @@ function renderActivityTab(keep) {
           <h2 class="text-lg font-bold text-slate-800">Activity Log</h2>
           <p class="text-xs text-slate-500">Every change and sign-in, recorded automatically by the database. Entries cannot be edited or deleted. Passwords are never recorded.</p>
         </div>
-        <button type="button" onclick="exportActivityLog()" class="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg">⬇ Download CSV</button>
+        ${can('activity_log', 'export') ? `<button type="button" onclick="exportActivityLog()" class="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg">⬇ Download CSV</button>` : ''}
       </div>
       <div class="grid grid-cols-2 md:grid-cols-6 gap-2 items-end">
         <label class="text-[11px] font-semibold text-slate-600">From<input type="date" value="${esc(actState.from || '')}" onchange="actSet('from', this.value || null)" class="${input} w-full mt-1"></label>
@@ -1069,6 +1076,7 @@ function renderActivityTab(keep) {
 }
 
 async function exportActivityLog() {
+  if (!can('activity_log', 'export')) return;
   const { data, error } = await actQuery().range(0, 4999);
   if (error) return alert('Could not download the activity log: ' + error.message);
   const rows = [['When', 'User ID', 'Name', 'Role', 'Action', 'Area', 'Batch', 'What happened', 'Details']];

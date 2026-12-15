@@ -16,7 +16,8 @@ const MENTOR_STATUSES = [
 const NOT_ELIGIBLE = 'Not eligible';
 const MENTOR_ROLES = ['Course Director', 'Asst. Course Director', 'Mentor', 'Junior Mentor'];
 
-const canManageMentors = () => currentUser && ['SuperAdmin', 'TeamLead'].includes(currentUser.role);
+registerModule({ key: 'mentors', name: 'Mentors', category: 'Mentors', description: 'Mentor occupancy and mentor records', actions: ['view', 'create', 'edit', 'delete'], sort: 70, tabs: ['mentors'] });
+const canManageMentors = () => can('mentors', 'edit');
 const mentorStatusLabel = v => v === NOT_ELIGIBLE ? 'Not eligible' : ((MENTOR_STATUSES.find(s => s.v === v) || {}).l || v || 'Active');
 function mentorStatusClass(v) {
   if (v === 'Active') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
@@ -98,7 +99,7 @@ function openMentorModal() { document.getElementById('modal-mentor').classList.r
 function closeMentorModal() { document.getElementById('modal-mentor').classList.add('hidden'); mState.upcoming = null; }
 
 function openNewMentor() {
-  if (!canManageMentors()) return alert('Only SuperAdmins and Team Leads can add mentors.');
+  if (!can('mentors', 'create')) return alert('You do not have permission to add mentors.');
   Object.assign(mState, { mode: 'new', code: null, msg: '', err: '', upcoming: null, dup: [], dupOk: false, busy: false,
     draft: { name: '', email: '', phone: '', hours: 15, rows: [{ course: '', stream: '', role: 'Mentor' }] } });
   renderMentorModal();

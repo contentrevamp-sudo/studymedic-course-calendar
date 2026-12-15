@@ -3,6 +3,11 @@
 // The publishable key below is safe to ship in the browser: Row Level Security blocks
 // every read/write unless the request carries a valid session token from app_login().
 
+registerModule({ key: 'dashboard', name: 'Dashboard', category: 'Workspace', description: 'Personal dashboard, KPIs and attention list', actions: ['view'], sort: 10, tabs: ['my'] });
+registerModule({ key: 'batches', name: 'Course Batches', category: 'Workspace', description: 'Batch list and batch details; Export = course calendar download', actions: ['view', 'create', 'edit', 'delete', 'export'], sort: 20, tabs: ['batches'] });
+registerModule({ key: 'sessions', name: 'Live Sessions', category: 'Workspace', description: 'Session schedule inside a batch, Completed tick', actions: ['view', 'create', 'edit', 'delete'], sort: 30 });
+registerModule({ key: 'today', name: "Today's Live Classes", category: 'Workspace', description: 'Classes running today', actions: ['view'], sort: 40, tabs: ['today'] });
+
 const SUPABASE_URL = 'https://nonqxmjqucwlcqqgjqft.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_BpOygLJRU4lgYAct2F0YLQ_WBmiPITO';
 
@@ -449,25 +454,21 @@ document.getElementById('change-password-form').addEventListener('submit', async
   e.target.reset();
 });
 
-function enterApp() {
+async function enterApp() {
+  // Permissions come from the database (role + individual grants / restrictions); nothing is shown until they are known.
+  await loadMyAccess();
+  await loadRoleNames();
+  if (isSuperAdmin()) syncModuleRegistry();
   document.getElementById('app-shell').classList.remove('hidden');
   document.getElementById('header-user-info').textContent =
     `Logged in as ${currentUser.full_name} (${currentUser.user_id} • ${roleLabel(currentUser.role)})`;
-  if (['SuperAdmin', 'TeamLead'].includes(currentUser.role)) {
-    document.getElementById('btn-admin-mentors').classList.remove('hidden');
-    document.getElementById('btn-tab-add-mentor').classList.remove('hidden');
-    document.getElementById('tab-btn-mgmt').classList.remove('hidden');
-  }
-  if (currentUser.role === 'Manager') document.getElementById('tab-btn-mgmt').classList.remove('hidden');
-  if (currentUser.role === 'SuperAdmin') {
-    document.getElementById('btn-admin-users').classList.remove('hidden');
-    document.getElementById('tab-btn-activity').classList.remove('hidden');
-  }
-  if (typeof applyBatchPermissions === 'function') applyBatchPermissions();
+  applyAccessUI();
+  startAccessWatch();
   if (typeof prefsRestore === 'function') prefsRestore();
   // Clean start: Dashboard selected, nothing else opened, no previous page restored.
-  activeHomeTab = 'my';
-  switchHomeTab('my');
+  // (If the Dashboard isn't allowed for this user, the first page they may open.)
+  activeHomeTab = canOpenTab('my') ? 'my' : (HOME_TABS.find(canOpenTab) || 'my');
+  switchHomeTab(activeHomeTab);
   showView('view-home');
   loadCatalog().then(() => populateCourseDropdowns());
 }
@@ -478,10 +479,11 @@ function showView(viewId) {
   if (viewId === 'view-home') loadHomeDashboard();
 }
 
-const HOME_TABS = ['my', 'batches', 'mentors', 'today', 'calendar', 'report', 'streams', 'mgmt', 'activity', 'sent'];
+const HOME_TABS = ['my', 'batches', 'mentors', 'today', 'calendar', 'report', 'streams', 'mgmt', 'activity', 'sent', 'access'];
 let activeHomeTab = 'my';   // every sign-in lands on the Dashboard
 
 function switchHomeTab(tab) {
+  if (!HOME_TABS.includes(tab)) tab = 'my';
   activeHomeTab = tab;
   HOME_TABS.forEach(t => {
     document.getElementById(`home-tab-${t}`).classList.add('hidden');
@@ -493,6 +495,12 @@ function switchHomeTab(tab) {
   const activeBtn = document.getElementById(`tab-btn-${tab}`);
   activeBtn.classList.add('border-blue-900', 'text-blue-900');
   activeBtn.classList.remove('border-transparent', 'text-slate-500');
+  // Pages the user has no permission for are not rendered (menus hide them too; the database refuses the data changes).
+  if (!canOpenTab(tab)) {
+    document.getElementById(`home-tab-${tab}`).innerHTML = accessDeniedHtml(tab);
+    if (typeof sbMark === 'function') sbMark(tab);
+    return;
+  }
   if (typeof renderExtraTab === 'function') renderExtraTab(tab);
 }
 
@@ -556,7 +564,7 @@ function setBatchStageFilter(k) { batchStageFilter = k; renderBatchesTable(); }
 // Coordinators and Team Leads can narrow the list to their own batches (starts on "My batches").
 let batchOwnerScope = null;   // 'mine' | 'all'; null = not chosen yet
 const isOwnBatch = b => !!currentUser && (b.coordinator_id === currentUser.user_id || b.team_lead_id === currentUser.user_id);
-const canScopeBatches = () => !!currentUser && ['Coordinator', 'TeamLead'].includes(currentUser.role) && dashBatches.some(isOwnBatch);
+const canScopeBatches = () => !!currentUser && !isSuperAdmin() && dashBatches.some(isOwnBatch);
 function setBatchOwnerScope(k) { batchOwnerScope = k; renderBatchesTable(); if (typeof prefsSave === 'function') prefsSave(); }
 
 // Course Batches tab: stage pills (Running / Upcoming / Completed / Dropped) and the table.
@@ -613,10 +621,10 @@ function renderBatchesTable() {
         </td>
         <td class="py-3.5 px-4 text-right">
           <div class="batch-actions flex flex-wrap justify-end gap-1.5 ml-auto">
-          <span class="inline-flex rounded-lg border border-slate-300 overflow-hidden align-middle whitespace-nowrap" title="Download the course calendar">
+          ${can('batches', 'export') ? `<span class="inline-flex rounded-lg border border-slate-300 overflow-hidden align-middle whitespace-nowrap" title="Download the course calendar">
             <button onclick="downloadCourseCalendarPdf('${esc(b.id)}')" class="px-2 py-1.5 hover:bg-slate-100 text-slate-700 text-xs font-semibold">⬇ PDF</button>
             <button onclick="downloadCourseCalendarExcel('${esc(b.id)}')" class="px-2 py-1.5 border-l border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold">Excel</button>
-          </span>
+          </span>` : ''}
           ${typeof canEditBatch === 'function' && canEditBatch(b) ? `<button onclick="openEditBatch('${esc(b.id)}')" class="px-3 py-1.5 whitespace-nowrap border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg">✎ Edit</button>` : ''}
           ${typeof canDeleteBatches === 'function' && canDeleteBatches() ? `<button onclick="openDeleteBatch('${esc(b.id)}')" title="Delete batch" aria-label="Delete batch ${esc(b.batch_code)}" class="px-2.5 py-1.5 whitespace-nowrap border border-red-200 hover:bg-red-50 text-red-700 text-xs font-semibold rounded-lg">🗑</button>` : ''}
           <button onclick="openBatchWorkspace('${esc(b.id)}')" class="px-3 py-1.5 whitespace-nowrap bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold rounded-lg">
@@ -657,14 +665,14 @@ async function loadHomeDashboard() {
   refreshMentorCourseFilter();
   if (typeof refreshMyPermissions === 'function') refreshMyPermissions();
 
-  if (currentUser.role === 'Coordinator' && currentUser.assigned_courses.length > 0) {
+  if (!scopeAll() && currentUser.assigned_courses.length > 0) {
     batches = batches.filter(b =>
       b.coordinator_id === currentUser.user_id || currentUser.assigned_courses.includes(b.course_name)
     );
   }
 
   visibleBatchIds = new Set(batches.map(b => b.id));
-  const visibleSessions = currentUser.role === 'SuperAdmin'
+  const visibleSessions = isSuperAdmin()
     ? allSessionsCache
     : allSessionsCache.filter(s => visibleBatchIds.has(s.batch_id));
 
@@ -728,7 +736,7 @@ function renderMentorOccupancyTable() {
   const query = document.getElementById('search-mentor-input').value.trim().toLowerCase();
   const statusFilter = (document.getElementById('filter-mentor-status') || {}).value || 'current';
   const [weekStart, weekEnd] = currentWeekRange();
-  const manage = ['SuperAdmin', 'TeamLead'].includes(currentUser?.role);
+  const manage = can('mentors', 'edit');
 
   const rows = allMentorsCache.filter(m => {
     const { course, stream } = extractMentorCourseStream(m);
@@ -1207,7 +1215,7 @@ function completedCell(s, shared) {
   const by = s.is_completed && s.completed_by ? `Completed by ${staffNameOf(s.completed_by)}${s.completed_at ? ' on ' + fmtDMY(String(s.completed_at).slice(0, 10)) : ''}` : '';
   let why = '';
   if (shared) why = 'Tick this in the main batch';
-  else if (!canEditActiveBatch() || currentUser?.role === 'Manager') why = 'View only';
+  else if (!canEditActiveBatch()) why = 'View only';
   else if (isOffSession(s)) why = `This session is ${s.confirmation_status}`;
   else if (s.session_date > today) why = 'Can be ticked on or after the session date';
   return `<label class="inline-flex flex-col items-center gap-0.5 ${why ? 'cursor-not-allowed' : 'cursor-pointer'}" title="${esc(by || why || 'Tick when this session has been held')}">
@@ -1239,88 +1247,11 @@ async function updateSessionStatus(sessionId, newStatus) {
 }
 
 // Role names as people read them.
-function roleLabel(r) { return ({ TeamLead: 'Team Lead', DocumentController: 'Document Controller', SuperAdmin: 'SuperAdmin' })[r] || r || ''; }
+function roleLabel(r) { return ROLE_NAMES[r] || r || ''; }
 
 // ==================== SUPERADMIN ====================
 function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
 function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
-async function openUsersModal() {
-  openModal('modal-users');
-  const { data: users, error } = await db.rpc('admin_list_users');
-  const box = document.getElementById('users-list-container');
-  if (error) {
-    box.innerHTML = `<p class="p-3 text-sm text-red-700">${esc(error.message)}</p>`;
-    return;
-  }
-  box.innerHTML = (users || []).map(u => `
-    <div class="p-3 flex items-center justify-between gap-2 text-sm">
-      <div>
-        <p class="font-semibold">${esc(u.full_name)} <span class="text-xs font-mono text-blue-800">(${esc(u.user_id)})</span></p>
-        <p class="text-xs text-slate-500">Role: ${esc(roleLabel(u.role))} • Courses: ${Array.isArray(u.assigned_courses) && u.assigned_courses.length ? esc(u.assigned_courses.join(', ')) : 'All'}</p>
-        ${u.role === 'SuperAdmin' ? '<p class="text-xs text-emerald-700 mt-1">Can create and edit all batches</p>' :
-          u.role === 'Manager' ? '<p class="text-xs text-blue-700 mt-1">Sees every batch, session and report; can\'t change anything</p>' :
-          u.role === 'DocumentController' ? '<p class="text-xs text-blue-700 mt-1">Sees every batch; adds, edits and reschedules sessions, assigns mentors and updates session status on any batch. Can\'t create, edit or delete batches.</p>' : `
-        <div class="flex flex-wrap gap-x-4 gap-y-1 mt-1.5">
-          <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
-            <input type="checkbox" class="h-4 w-4" ${u.can_create_batch ? 'checked' : ''} onchange="setUserBatchPermission('${esc(u.id)}', this.closest('div'))" data-perm="create"> Can create batches</label>
-          <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
-            <input type="checkbox" class="h-4 w-4" ${u.can_edit_batch ? 'checked' : ''} onchange="setUserBatchPermission('${esc(u.id)}', this.closest('div'))" data-perm="edit"> Can edit batches</label>
-          <span class="perm-status text-xs"></span>
-        </div>`}
-      </div>
-      ${u.id !== currentUser.id ? `
-        <div class="flex gap-2 shrink-0">
-          <button onclick="resetUserPassword('${esc(u.id)}', '${esc(u.user_id)}')" class="px-3 py-1 rounded text-xs font-semibold bg-slate-50 text-slate-700 border border-slate-200">Reset Password</button>
-          <button onclick="toggleUserActive('${esc(u.id)}', ${u.is_active})" class="px-3 py-1 rounded text-xs font-semibold ${u.is_active ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">
-            ${u.is_active ? 'Deactivate' : 'Activate'}
-          </button>
-        </div>` : '<span class="text-xs text-slate-400">(you)</span>'}
-    </div>`).join('');
-}
-
-document.getElementById('create-user-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const st = document.getElementById('create-user-status');
-  const { data, error } = await db.rpc('admin_create_user', {
-    p_user_id: document.getElementById('nu-id').value.trim().toUpperCase(),
-    p_full_name: document.getElementById('nu-name').value.trim(),
-    p_role: document.getElementById('nu-role').value,
-    p_courses: document.getElementById('nu-courses').value.split(',').map(c => c.trim()).filter(Boolean),
-    p_password: document.getElementById('nu-pass').value
-  });
-  if (error || !data?.ok) {
-    st.className = 'text-xs font-semibold text-red-700';
-    st.textContent = data?.error || error?.message || 'Could not create user.';
-    return;
-  }
-  st.className = 'text-xs font-semibold text-emerald-700';
-  st.textContent = 'User created.';
-  e.target.reset();
-  openUsersModal();
-});
-
-async function setUserBatchPermission(id, box) {
-  const create = box.querySelector('[data-perm="create"]').checked;
-  const edit = box.querySelector('[data-perm="edit"]').checked;
-  const st = box.querySelector('.perm-status');
-  st.className = 'perm-status text-xs text-slate-500'; st.textContent = 'Saving…';
-  const { error } = await db.rpc('admin_set_user_permissions', { p_id: id, p_can_create: create, p_can_edit: edit });
-  if (error) { st.className = 'perm-status text-xs font-semibold text-red-700'; st.textContent = error.message; return; }
-  st.className = 'perm-status text-xs font-semibold text-emerald-700'; st.textContent = '✓ Saved';
-  setTimeout(() => { if (st.textContent === '✓ Saved') st.textContent = ''; }, 2500);
-}
-
-async function toggleUserActive(id, current) {
-  const { error } = await db.rpc('admin_set_user_active', { p_id: id, p_active: !current });
-  if (error) alert(error.message);
-  openUsersModal();
-}
-
-async function resetUserPassword(id, userId) {
-  const pwd = prompt(`New password for ${userId} (min 8 characters):`);
-  if (!pwd) return;
-  const { data, error } = await db.rpc('admin_reset_password', { p_id: id, p_password: pwd });
-  alert(error || !data?.ok ? (data?.error || error?.message) : `Password reset for ${userId}.`);
-}
+// Manage Users lives in users-admin.js (User Management, Roles & Permissions, Access Audit Log).
 

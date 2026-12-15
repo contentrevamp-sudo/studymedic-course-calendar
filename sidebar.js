@@ -14,7 +14,7 @@ const SB_STATE_KEY = 'sm_sidebar_state';   // 'collapsed' | 'expanded' (default:
 
 const SB_TITLES = {
   my: ['Course Calendar', 'Dashboard'], batches: ['Workspace', 'Course Batches'], today: ['Workspace', "Today's Live Classes"],
-  calendar: ['Workspace', 'Calendar'], mentors: ['Mentors', 'Mentor Occupancy & Availability'],
+  calendar: ['Workspace', 'Calendar'], access: ['Admin', 'User & Access Management'], mentors: ['Mentors', 'Mentor Occupancy & Availability'],
   report: ['Mentors', 'Mentor Assignment Report'], streams: ['Planning', 'Streams, Owners & Key Dates'],
   mgmt: ['Planning', 'Management Reports'], activity: ['Admin', 'Activity Log'], sent: ['Workspace', 'Schedule Sent']
 };
@@ -156,11 +156,7 @@ function sbApplyCollapsed(c) {
 // Role-based links, user card; called when the app opens.
 function sbInit() {
   if (!currentUser) return;
-  const mgr = ['SuperAdmin', 'TeamLead', 'Manager'].includes(currentUser.role), admin = currentUser.role === 'SuperAdmin';
-  document.getElementById('sb-mgmt').classList.toggle('hidden', !mgr);
-  document.getElementById('sb-activity').classList.toggle('hidden', !admin);
-  document.getElementById('sb-admin-sec').classList.toggle('hidden', !admin);
-  document.getElementById('sb-sent').classList.toggle('hidden', !['SuperAdmin', 'DocumentController'].includes(currentUser.role));
+  applyAccessUI();   // pages and groups follow the user's permissions (rbac.js)
   document.getElementById('sb-user-name').textContent = currentUser.full_name || currentUser.user_id;
   document.getElementById('sb-user-role').textContent = `${currentUser.user_id} · ${roleLabel(currentUser.role)}`;
   document.getElementById('sb-avatar').textContent = String(currentUser.full_name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();

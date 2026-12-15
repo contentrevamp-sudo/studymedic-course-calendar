@@ -118,6 +118,7 @@ function ccBusy(on, what) {
 
 // ====================== PDF ======================
 async function downloadCourseCalendarPdf(batchId) {
+  if (!can('batches', 'export')) return alert('You do not have permission to download course calendars.');
   let d;
   try { d = ccBuild(batchId); } catch (e) { return alert(e.message); }
   ccBusy(true, 'Preparing the PDF…');
@@ -216,6 +217,7 @@ async function downloadCourseCalendarPdf(batchId) {
 
 // ====================== Excel ======================
 async function downloadCourseCalendarExcel(batchId) {
+  if (!can('batches', 'export')) return alert('You do not have permission to download course calendars.');
   let d;
   try { d = ccBuild(batchId); } catch (e) { return alert(e.message); }
   ccBusy(true, 'Preparing the Excel file…');

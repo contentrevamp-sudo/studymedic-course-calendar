@@ -102,7 +102,7 @@
         <button aria-label="Admin" type="button" class="sb-ghead" data-tip="Admin" aria-expanded="false" aria-controls="sbg-admin" onclick="sbToggleGroup('admin')"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><span class="sb-label">Admin</span><svg class="sb-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
         <div class="sb-gbody" id="sbg-admin" role="group" aria-label="Admin"><div class="sb-ginner">
           <button aria-label="Activity Log" type="button" id="sb-activity" data-sbtab="activity" onclick="sbGo('activity')" data-tip="Activity Log" class="sb-item sb-sub hidden"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="sb-label">Activity Log</span></button>
-          <button aria-label="Manage Users" type="button" id="btn-admin-users" onclick="openUsersModal()" data-tip="Manage Users" class="hidden sb-item sb-sub"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg><span class="sb-label">Manage Users</span></button>
+          <button aria-label="Manage Users" type="button" id="btn-admin-users" data-sbtab="access" onclick="sbGo('access')" data-tip="Manage Users" class="hidden sb-item sb-sub"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg><span class="sb-label">Manage Users</span></button>
         </div></div>
       </div>
     </nav>
@@ -225,6 +225,7 @@
         <button onclick="switchHomeTab('activity')" id="tab-btn-activity" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
           Activity Log
         </button>
+        <button onclick="switchHomeTab('access')" id="tab-btn-access" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">Manage Users</button>
       </div>
 
       <!-- Tab 1: Batches Table -->
@@ -315,6 +316,7 @@
       <!-- Tab 7: Activity Log — SuperAdmin only (filled by modules.js) -->
       <div id="home-tab-activity" class="hidden"></div>
       <div id="home-tab-sent" class="hidden"></div>
+      <div id="home-tab-access" class="hidden"></div>
     </main>
 
     <!-- VIEW B: CREATE NEW BATCH PAGE -->
@@ -646,7 +648,7 @@
       <button type="button" onclick="mobileGo('report')" class="msheet-btn">📊 Mentor Assignment Report</button>
       <button type="button" onclick="mobileGo('streams')" class="msheet-btn">🧭 Streams, Owners &amp; Key Dates</button>
       <button type="button" id="msheet-admin-mentors" onclick="closeMobileMenu(); openNewMentor()" class="hidden msheet-btn">＋ Add Mentor</button>
-      <button type="button" id="msheet-admin-users" onclick="closeMobileMenu(); openUsersModal()" class="hidden msheet-btn">👥 Manage Users</button>
+      <button type="button" id="msheet-admin-users" onclick="closeMobileMenu(); showView('view-home'); switchHomeTab('access')" class="hidden msheet-btn">👥 Manage Users</button>
       <button type="button" id="msheet-sent" onclick="mobileGo('sent')" class="hidden msheet-btn">📨 Schedule Sent</button>
       <button type="button" id="msheet-mgmt" onclick="mobileGo('mgmt')" class="hidden msheet-btn">📈 Management Reports</button>
       <button type="button" id="msheet-activity" onclick="mobileGo('activity')" class="hidden msheet-btn">📜 Activity Log</button>
@@ -660,34 +662,6 @@
   </div>
 
   <!-- ==================== 3. SUPERADMIN MODALS ==================== -->
-  <!-- Manage Users Modal -->
-  <div id="modal-users" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-xl max-w-2xl w-full p-6 max-h-[90vh] overflow-y-auto space-y-5">
-      <div class="flex items-center justify-between border-b pb-3">
-        <h2 class="text-lg font-bold text-slate-900">Manage Coordinator & Team Lead Accounts</h2>
-        <button onclick="closeModal('modal-users')" class="text-slate-500 font-bold">✕</button>
-      </div>
-      <form id="create-user-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-lg">
-        <input type="text" id="nu-id" required placeholder="User ID (e.g., SM_ATHULA)" class="rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase" />
-        <input type="text" id="nu-name" required placeholder="Full Name (e.g., Athula Prasad)" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <select id="nu-role" class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
-          <option value="Coordinator">Coordinator</option>
-          <option value="TeamLead">TeamLead</option>
-          <option value="Manager">Manager (view all, read-only)</option>
-          <option value="DocumentController">Document Controller (view all, edit sessions)</option>
-          <option value="SuperAdmin">SuperAdmin</option>
-        </select>
-        <input type="text" id="nu-courses" placeholder="Courses (e.g., MRCOG, EBCOG)" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input type="text" id="nu-pass" required minlength="8" placeholder="Initial Password (min 8 chars)" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <button type="submit" class="bg-blue-900 text-white text-sm font-semibold rounded-lg py-2 px-4 hover:bg-blue-800">
-          Create User Account
-        </button>
-      </form>
-      <p id="create-user-status" class="text-xs font-semibold"></p>
-      <div id="users-list-container" class="divide-y border rounded-lg"></div>
-    </div>
-  </div>
-
   <!-- Add Stream-Wise Mentor Modal -->
   <!-- Notification panel (moved under the bell that was clicked; filled by notifications.js) -->
   <div id="nb-panel" class="nb-panel hidden" role="dialog" aria-label="Notifications"></div>
@@ -760,6 +734,7 @@
   </div>
 
   <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+  <script src="rbac.js"></script>
   <script src="app.js"></script>
   <script src="modules.js"></script>
   <script src="mentors-admin.js"></script>
@@ -772,6 +747,7 @@
   <script src="kpi.js"></script>
   <script src="prefs.js"></script>
   <script src="sent.js"></script>
+  <script src="users-admin.js"></script>
   <script src="sidebar.js"></script>
   <script src="dateinput.js"></script>
   <script src="notifications.js"></script>

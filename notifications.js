@@ -92,7 +92,7 @@ async function buildNotifications() {
       when: notifWhen(k.event_date), sort: k.event_date, open: () => openBatchWorkspace(mine[0].id) });
   });
   // 6. Failed sign-ins (SuperAdmin)
-  if (currentUser && currentUser.role === 'SuperAdmin') {
+  if (currentUser && can('activity_log')) {
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
     const { data } = await db.from('activity_log').select('id, at, user_id, summary').eq('action', 'Sign-in failed').gte('at', since).order('at', { ascending: false }).limit(50);
     if (data && data.length) {

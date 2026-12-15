@@ -53,21 +53,20 @@ const srchMentorName = id => (allMentorsCache.find(m => m.id === id) || {}).name
 // ---- the index (rebuilt each time the box opens, so it is always current) ---
 function srchBuildIndex() {
   const items = [];
-  const isMgr = currentUser && ['SuperAdmin', 'TeamLead'].includes(currentUser.role);
-  const isAdmin = currentUser && currentUser.role === 'SuperAdmin';
   const go = (tab) => () => { showView('view-home'); switchHomeTab(tab); };
   [
-    ['Course Batches', 'batches dashboard list running upcoming completed dropped', go('batches'), true],
-    ['Mentors', 'mentor list doctors faculty', go('mentors'), true],
-    ['Today', 'today sessions schedule', go('today'), true],
-    ['Calendar', 'calendar month week', go('calendar'), true],
-    ['Mentor Report', 'report mentor hours workload', go('report'), true],
-    ['Streams', 'streams owners key dates', go('streams'), true],
-    ['Management Reports', 'management reports analytics excel pdf', go('mgmt'), isMgr || (currentUser && currentUser.role === 'Manager')],
-    ['Activity Log', 'activity log history audit changes', go('activity'), isAdmin],
-    ['+ Create New Batch', 'create new batch add', () => openNewBatchView(), typeof userCanCreateBatch !== 'function' || userCanCreateBatch()],
-    ['+ Add Mentor', 'add new mentor', () => openNewMentor(), isMgr],
-    ['Manage Users', 'users staff accounts passwords', () => openUsersModal(), isAdmin],
+    ['Course Batches', 'batches dashboard list running upcoming completed dropped', go('batches'), canOpenTab('batches')],
+    ['Mentors', 'mentor list doctors faculty', go('mentors'), canOpenTab('mentors')],
+    ['Today', 'today sessions schedule', go('today'), canOpenTab('today')],
+    ['Calendar', 'calendar month week', go('calendar'), canOpenTab('calendar')],
+    ['Mentor Report', 'report mentor hours workload', go('report'), canOpenTab('report')],
+    ['Streams', 'streams owners key dates', go('streams'), canOpenTab('streams')],
+    ['Schedule Sent', 'schedule sent resend document', go('sent'), canOpenTab('sent')],
+    ['Management Reports', 'management reports analytics excel pdf', go('mgmt'), canOpenTab('mgmt')],
+    ['Activity Log', 'activity log history audit changes', go('activity'), canOpenTab('activity')],
+    ['+ Create New Batch', 'create new batch add', () => openNewBatchView(), can('batches', 'create')],
+    ['+ Add Mentor', 'add new mentor', () => openNewMentor(), can('mentors', 'create')],
+    ['Manage Users', 'users staff accounts passwords roles permissions access audit', go('access'), isSuperAdmin()],
     ['Switch dark / light mode', 'dark light theme mode', () => toggleTheme(), true],
   ].forEach(([label, words, run, ok]) => ok && items.push({ type: 'page', title: label, sub: 'Open', hay: srchNorm(label + ' ' + words), run }));
 

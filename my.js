@@ -8,12 +8,14 @@
 let myState = { who: null, days: 14, batchFilter: 'active', defaultDone: false };
 
 const myEsc = s => (typeof esc === 'function' ? esc(s) : String(s ?? ''));
-const myCanViewOthers = () => currentUser && ['SuperAdmin', 'TeamLead', 'Manager', 'DocumentController'].includes(currentUser.role);
-const myAllRoles = () => !!currentUser && ['Manager', 'DocumentController'].includes(currentUser.role);
+// People who see every batch may look at anyone's dashboard. Those who see every batch but don't run batches
+// themselves (e.g. Manager, Document Controller, Viewer) start on "All".
+const myCanViewOthers = () => !!currentUser && scopeAll();
+const myAllRoles = () => !!currentUser && scopeAll() && !isSuperAdmin() && !can('batches', 'create');
 // "Whole team" covers every batch. SuperAdmins and Managers start there; others start on their own batches.
 const MY_ALL = '__all';
 const myIsAllView = who => !!currentUser && (who === MY_ALL || (myAllRoles() && who === currentUser.user_id));
-const myDefaultWho = () => (currentUser && ['SuperAdmin', 'Manager', 'DocumentController'].includes(currentUser.role) ? MY_ALL : currentUser.user_id);
+const myDefaultWho = () => (currentUser && (isSuperAdmin() || myAllRoles()) ? MY_ALL : currentUser.user_id);
 const myNowMin = () => Date.now() / 60000;
 const myEnded = s => { const [, e] = sessionUtcRange(s.session_date, s.start_time, s.end_time, s.timezone); return e <= myNowMin(); };
 const myMentors = s => s.is_tbc || !(s.mentor_ids || []).length ? '' :
@@ -69,7 +71,7 @@ function renderMyDashboard() {
   const person = who === MY_ALL ? 'Whole team' : who === currentUser.user_id ? currentUser.full_name : (staffCache.find(u => u.user_id === who) || {}).full_name || who;
 
   // ---- header + person picker
-  const team = staffCache.filter(u => u.is_active !== false && ['Coordinator', 'TeamLead', 'SuperAdmin', 'Manager', 'DocumentController'].includes(u.role))
+  const team = staffCache.filter(u => u.is_active !== false)
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
   const picker = myCanViewOthers() ? `
     <label class="text-xs font-semibold text-slate-500">Viewing
@@ -160,7 +162,7 @@ function renderMyDashboard() {
       ${tbc ? `<p class="text-xs font-semibold text-orange-700">${tbc} upcoming session${tbc > 1 ? 's' : ''} without a mentor</p>` : ''}
       <div class="flex gap-2 mt-auto pt-1">
         <button type="button" onclick="openBatchWorkspace('${b.id}')" class="flex-1 px-3 py-1.5 rounded-lg bg-blue-900 text-white text-xs font-semibold">Open schedule →</button>
-        ${typeof downloadCourseCalendarPdf === 'function' ? `<button type="button" onclick="downloadCourseCalendarPdf('${b.id}')" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700" title="Download course calendar (PDF)">⬇ PDF</button>` : ''}
+        ${typeof downloadCourseCalendarPdf === 'function' && can('batches', 'export') ? `<button type="button" onclick="downloadCourseCalendarPdf('${b.id}')" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700" title="Download course calendar (PDF)">⬇ PDF</button>` : ''}
       </div></div>`;
   };
 
