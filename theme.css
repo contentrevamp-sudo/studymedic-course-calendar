@@ -671,3 +671,60 @@ body.theme-prime .tk-btn, body.theme-prime .tk-kpi { background: var(--pv-surfac
 .tk-age { text-align: left; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; }
 .tk-age:hover, .tk-age.is-on { border-color: #243D6B; background: #f5f8fc; }
 body.theme-prime .tk-age { background: var(--pv-surface); border-color: var(--pv-border); }
+
+/* ======================= My To-Do (todo.js) ======================= */
+.td-wrap { display: grid; grid-template-columns: 230px 1fr; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .td-wrap { grid-template-columns: 1fr; } .td-side { display: flex; flex-wrap: wrap; gap: 4px; } .td-side .td-nav { width: auto; } }
+.td-side { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 8px; position: sticky; top: 76px; }
+.td-nav { width: 100%; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #334155; }
+.td-nav:hover { background: #f1f5f9; }
+.td-nav.is-on { background: #eef2f7; color: #243D6B; box-shadow: inset 3px 0 0 #243D6B; }
+.td-count { min-width: 20px; padding: 0 6px; border-radius: 999px; background: #e2e8f0; color: #334155; font-size: 11px; font-weight: 700; text-align: center; }
+.td-count.is-alert { background: #fee2e2; color: #991b1b; }
+.td-main { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 18px; min-height: 420px; }
+.td-add { display: flex; align-items: center; gap: 8px; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 6px 6px 6px 12px; margin-bottom: 6px; }
+.td-add:focus-within { border-color: #243D6B; box-shadow: 0 0 0 3px #243D6B1a; }
+.td-plus { color: #243D6B; font-weight: 800; }
+.td-chip { padding: 1px 8px; border-radius: 999px; background: #eef2ff; color: #3730a3; font-weight: 700; }
+.td-group { margin: 14px 0 4px; padding-bottom: 4px; border-bottom: 1px solid #e2e8f0; font-size: 12px; font-weight: 800; color: #0f172a; }
+.td-group.is-alert { color: #b91c1c; }
+.td-group.is-done { color: #64748b; }
+.td-ul { list-style: none; margin: 0; padding: 0; }
+.td-row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 6px; border-bottom: 1px solid #f1f5f9; cursor: pointer; border-radius: 8px; }
+.td-row:hover, .td-row:focus-visible, .td-row.is-sel { background: #f8fafc; outline: none; }
+.td-row.is-done .td-title { text-decoration: line-through; color: #94a3b8; }
+.td-title { font-size: 14px; color: #0f172a; line-height: 1.35; word-break: break-word; }
+.td-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11.5px; color: #64748b; margin-top: 2px; }
+.td-listchip { color: #6d28d9; font-weight: 600; }
+.td-doing { padding: 0 6px; border-radius: 999px; background: #dbeafe; color: #1e40af; font-weight: 700; }
+.td-check { flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 999px; border: 2px solid var(--pc); background: color-mix(in srgb, var(--pc) 8%, white); color: #fff; font-size: 11px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; transition: background .15s; }
+.td-check:hover { background: color-mix(in srgb, var(--pc) 25%, white); }
+.td-check.is-done { background: #94a3b8; border-color: #94a3b8; }
+.td-actions { display: flex; gap: 4px; opacity: 0; transition: opacity .15s; }
+.td-row:hover .td-actions, .td-row:focus-within .td-actions { opacity: 1; }
+@media (hover: none) { .td-actions { opacity: 1; } }
+.td-empty { text-align: center; padding: 48px 16px; }
+.td-board { display: grid; grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 12px; overflow-x: auto; }
+.td-col { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px; min-height: 260px; transition: background .15s; }
+.td-col.is-over { background: #eef2ff; border-color: #6366f1; }
+.td-col-h { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; color: #334155; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 8px; }
+.td-col-h .td-count { margin-left: auto; }
+.td-card { background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid #94a3b8; border-radius: 10px; padding: 10px; margin-bottom: 8px; cursor: grab; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+.td-card:hover { box-shadow: 0 4px 12px rgba(15,23,42,.08); }
+.td-card.is-done .td-title { text-decoration: line-through; color: #94a3b8; }
+.td-card-move { margin-top: 6px; display: none; gap: 8px; }
+.td-card:hover .td-card-move { display: flex; }
+@media (hover: none) { .td-card-move { display: flex; } }
+.td-undo { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 90; display: flex; align-items: center; gap: 16px; max-width: min(520px, calc(100% - 32px));
+  padding: 10px 16px; border-radius: 10px; background: #0f172a; color: #fff; font-size: 13px; box-shadow: 0 10px 30px rgba(15,23,42,.35); animation: accSlide .2s ease; }
+.td-undo button { color: #93c5fd; font-weight: 800; }
+.td-edit-title { width: 100%; resize: none; border: 0; font-size: 18px; font-weight: 700; color: #0f172a; outline: none; background: transparent; }
+.td-pri { padding: 5px 10px; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 12px; font-weight: 700; color: var(--pc); background: #fff; }
+.td-pri.is-on { background: var(--pc); color: #fff; border-color: var(--pc); }
+body.theme-prime .td-side, body.theme-prime .td-main, body.theme-prime .td-card, body.theme-prime .td-pri { background: var(--pv-surface); border-color: var(--pv-border); }
+body.theme-prime .td-col { background: var(--pv-subtle); border-color: var(--pv-border); }
+body.theme-prime .td-title, body.theme-prime .td-edit-title, body.theme-prime .td-group { color: var(--pv-text); }
+body.theme-prime .td-nav { color: var(--pv-text-3); }
+body.theme-prime .td-nav.is-on, body.theme-prime .td-nav:hover, body.theme-prime .td-row:hover, body.theme-prime .td-row.is-sel { background: var(--pv-surface-3); }
+body.theme-prime .td-add { border-color: var(--pv-border-strong); }
+body.theme-prime .td-row { border-color: var(--pv-border); }

@@ -5,7 +5,7 @@
 
 const isPhone = () => window.matchMedia('(max-width: 767px)').matches;
 const TAB_TITLES = {
-  my: 'Dashboard', batches: 'Course Batches', mentors: 'Mentor Occupancy', today: "Today's Live Classes",
+  my: 'Dashboard', todo: 'My To-Do', batches: 'Course Batches', mentors: 'Mentor Occupancy', today: "Today's Live Classes",
   calendar: 'Calendar', report: 'Mentor Assignment Report', mentordir: 'Mentor Directory', teamdir: 'Team Directory', tasks: 'Task Assignments', streams: 'Owners & Key Dates',
   activity: 'Activity Log',
   mgmt: 'Management Reports'

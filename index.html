@@ -74,6 +74,7 @@
     <button aria-label="Create New Batch" type="button" class="create-batch-btn sb-create" onclick="openNewBatchView()" data-tip="Create New Batch"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="sb-label">Create New Batch</span></button>
     <nav class="sb-nav" aria-label="Pages">
       <button aria-label="Dashboard" type="button"  data-sbtab="my" onclick="sbGo('my')" data-tip="Dashboard" class="sb-item sb-dash"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span class="sb-label">Dashboard</span></button>
+      <button aria-label="My To-Do" type="button" data-sbtab="todo" onclick="sbGo('todo')" data-tip="My To-Do" class="sb-item sb-dash"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/></svg><span class="sb-label">My To-Do</span><span id="sb-todo-badge" class="sb-badge hidden"></span></button>
       <div class="sb-group" data-group="workspace">
         <button aria-label="Course Management" type="button" class="sb-ghead" data-tip="Course Management" aria-expanded="false" aria-controls="sbg-workspace" onclick="sbToggleGroup('workspace')"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v13H3z"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 12h18"/></svg><span class="sb-label">Course Management</span><svg class="sb-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
         <div class="sb-gbody" id="sbg-workspace" role="group" aria-label="Course Management"><div class="sb-ginner">
@@ -250,6 +251,7 @@
         <button onclick="switchHomeTab('mentordir')" id="tab-btn-mentordir" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">Mentor Directory</button>
         <button onclick="switchHomeTab('teamdir')" id="tab-btn-teamdir" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">Team Directory</button>
         <button onclick="switchHomeTab('tasks')" id="tab-btn-tasks" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">Task Assignments</button>
+        <button onclick="switchHomeTab('todo')" id="tab-btn-todo" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">My To-Do</button>
       </div>
 
       <!-- Tab 1: Batches Table -->
@@ -344,6 +346,7 @@
       <div id="home-tab-mentordir" class="hidden"></div>
       <div id="home-tab-teamdir" class="hidden"></div>
       <div id="home-tab-tasks" class="hidden"></div>
+      <div id="home-tab-todo" class="hidden"></div>
     </main>
 
     <!-- VIEW B: CREATE NEW BATCH PAGE -->
@@ -671,6 +674,7 @@
       <span class="inline-block keep-white bg-white rounded-lg px-2 py-1 mx-2 mb-2"><img src="/icons/logo-header.png" alt="StudyMEDIC" width="497" height="160" class="h-7 w-auto block" /></span>
       <p id="mobile-menu-user" class="text-xs text-slate-500 px-2 pb-2"></p>
       <button type="button" onclick="closeMobileMenu(); openNewBatchView()" class="create-batch-btn msheet-btn text-emerald-700 font-bold">＋ Create New Batch</button>
+      <button type="button" onclick="mobileGo('todo')" class="hidden msheet-btn">📝 My To-Do</button>
       <button type="button" onclick="mobileGo('mentors')" class="msheet-btn">👩‍⚕️ Mentor Occupancy &amp; Availability</button>
       <button type="button" onclick="mobileGo('report')" class="msheet-btn">📊 Mentor Assignment Report</button>
       <button type="button" onclick="mobileGo('mentordir')" class="hidden msheet-btn">📇 Mentor Directory</button>
@@ -783,6 +787,7 @@
   <script src="dateinput.js"></script>
   <script src="notifications.js"></script>
   <script src="tasks.js"></script>
+  <script src="todo.js"></script>
   <script src="teamdir.js"></script>
   <script src="theme-toggle.js"></script>
   <script src="mobile.js"></script>

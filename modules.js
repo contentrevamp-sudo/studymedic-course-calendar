@@ -37,6 +37,7 @@ function renderExtraTab(tab) {
   else if (tab === 'access' && typeof renderAccessPage === 'function') renderAccessPage();
   else if (tab === 'mentordir' && typeof renderMentorDirectory === 'function') renderMentorDirectory();
   else if (tab === 'teamdir' && typeof renderTeamDirectory === 'function') renderTeamDirectory(true);
+  else if (tab === 'todo' && typeof renderTodoPage === 'function') renderTodoPage();
   else if (tab === 'tasks' && typeof renderTasksPage === 'function') { tasksCache = null; renderTasksPage(); }
   else if (typeof PLANNED_PAGES !== 'undefined' && PLANNED_PAGES[tab]) renderPlannedPage(tab);
 }
