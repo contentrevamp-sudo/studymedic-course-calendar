@@ -3,10 +3,10 @@
 // The publishable key below is safe to ship in the browser: Row Level Security blocks
 // every read/write unless the request carries a valid session token from app_login().
 
-registerModule({ key: 'dashboard', name: 'Dashboard', category: 'Workspace', description: 'Personal dashboard, KPIs and attention list', actions: ['view'], sort: 10, tabs: ['my'] });
-registerModule({ key: 'batches', name: 'Course Batches', category: 'Workspace', description: 'Batch list and batch details; Export = course calendar download', actions: ['view', 'create', 'edit', 'delete', 'export'], sort: 20, tabs: ['batches'] });
-registerModule({ key: 'sessions', name: 'Live Sessions', category: 'Workspace', description: 'Session schedule inside a batch, Completed tick', actions: ['view', 'create', 'edit', 'delete'], sort: 30 });
-registerModule({ key: 'today', name: "Today's Live Classes", category: 'Workspace', description: 'Classes running today', actions: ['view'], sort: 40, tabs: ['today'] });
+registerModule({ key: 'dashboard', name: 'Dashboard', category: 'Dashboard', description: 'Personal dashboard, KPIs and attention list', actions: ['view'], sort: 10, tabs: ['my'] });
+registerModule({ key: 'batches', name: 'Course Batches', category: 'Course Management', description: 'Batch list and batch details; Export = course calendar download', actions: ['view', 'create', 'edit', 'delete', 'export'], sort: 20, tabs: ['batches'] });
+registerModule({ key: 'sessions', name: 'Live Sessions', category: 'Course Management', description: 'Session schedule inside a batch, Completed tick', actions: ['view', 'create', 'edit', 'delete'], sort: 30 });
+registerModule({ key: 'today', name: "Today's Live Classes", category: 'Course Management', description: 'Classes running today', actions: ['view'], sort: 40, tabs: ['today'] });
 
 const SUPABASE_URL = 'https://nonqxmjqucwlcqqgjqft.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_BpOygLJRU4lgYAct2F0YLQ_WBmiPITO';

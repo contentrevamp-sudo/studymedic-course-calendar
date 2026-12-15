@@ -595,3 +595,7 @@ body.theme-prime .acc-tab.is-on, body.theme-prime .acc-subtabs button.is-on, bod
 body.theme-prime .acc-role, body.theme-prime .acc-count, body.theme-prime .acc-cell.is-inh-on { background: var(--pv-surface-3); color: var(--pv-text-2); }
 body.theme-prime .acc-rolecard { border-color: var(--pv-border); }
 body.theme-prime .acc-legend { border-color: var(--pv-border); color: var(--pv-text-3); }
+
+/* planned pages in the sidebar (planned.js) */
+.sb-soon { margin-left: auto; flex: none; width: 7px; height: 7px; border-radius: 999px; background: #fbbf24; opacity: .85; }
+body.sb-collapsed .sb-item .sb-soon { display: none; }

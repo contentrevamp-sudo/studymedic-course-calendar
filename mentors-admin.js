@@ -16,7 +16,7 @@ const MENTOR_STATUSES = [
 const NOT_ELIGIBLE = 'Not eligible';
 const MENTOR_ROLES = ['Course Director', 'Asst. Course Director', 'Mentor', 'Junior Mentor'];
 
-registerModule({ key: 'mentors', name: 'Mentors', category: 'Mentors', description: 'Mentor occupancy and mentor records', actions: ['view', 'create', 'edit', 'delete'], sort: 70, tabs: ['mentors'] });
+registerModule({ key: 'mentors', name: 'Mentors', category: 'Mentor Hub', description: 'Mentor occupancy and mentor records', actions: ['view', 'create', 'edit', 'delete'], sort: 70, tabs: ['mentors'] });
 const canManageMentors = () => can('mentors', 'edit');
 const mentorStatusLabel = v => v === NOT_ELIGIBLE ? 'Not eligible' : ((MENTOR_STATUSES.find(s => s.v === v) || {}).l || v || 'Active');
 function mentorStatusClass(v) {

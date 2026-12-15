@@ -6,7 +6,7 @@
 //     spelling; a delete is refused while a batch still uses the entry.
 
 const catState = { open: {}, edit: null, add: null, msg: '', err: '', busy: false, focus: null };
-registerModule({ key: 'catalog', name: 'Course & Stream Lists', category: 'Planning', description: 'Courses, streams and durations lists', actions: ['view', 'create', 'edit', 'delete'], sort: 110 });
+registerModule({ key: 'catalog', name: 'Course & Stream Lists', category: 'Reports & Key Details', description: 'Courses, streams and durations lists', actions: ['view', 'create', 'edit', 'delete'], sort: 110 });
 const canManageCatalog = () => can('catalog', 'edit') || can('catalog', 'delete');
 
 function openCatalogManager(focus) {

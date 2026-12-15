@@ -2,7 +2,7 @@
 // Desktop left sidebar (screens 768px and wider). Phones keep the top header,
 // bottom bar and "More" menu (mobile.js).
 //  - Dashboard is a single item; the other pages sit in four groups
-//    (Workspace, Mentors, Planning, Admin) that open like an accordion:
+//    (Course Management, Mentor Hub, Team Management, Reports & Key Details, MIS & Budget, Admin) that open like an accordion:
 //    one group at a time, click again to close, 280 ms slide.
 //  - Groups always start closed and their open/closed state is never saved.
 //  - The sidebar starts collapsed (icons only). Expanding or collapsing it is
@@ -13,10 +13,10 @@
 const SB_STATE_KEY = 'sm_sidebar_state';   // 'collapsed' | 'expanded' (default: collapsed)
 
 const SB_TITLES = {
-  my: ['Course Calendar', 'Dashboard'], batches: ['Workspace', 'Course Batches'], today: ['Workspace', "Today's Live Classes"],
-  calendar: ['Workspace', 'Calendar'], access: ['Admin', 'User & Access Management'], mentors: ['Mentors', 'Mentor Occupancy & Availability'],
-  report: ['Mentors', 'Mentor Assignment Report'], streams: ['Planning', 'Streams, Owners & Key Dates'],
-  mgmt: ['Planning', 'Management Reports'], activity: ['Admin', 'Activity Log'], sent: ['Workspace', 'Schedule Sent']
+  my: ['Course Calendar', 'Dashboard'], batches: ['Course Management', 'Course Batches'], today: ['Course Management', "Today's Live Classes"],
+  calendar: ['Course Management', 'Calendar'], access: ['Admin', 'User & Access Management'], mentors: ['Mentor Hub', 'Mentor Occupancy & Availability'],
+  report: ['Mentor Hub', 'Mentor Assignment Report'], streams: ['Reports & Key Details', 'Owners & Key Dates'],
+  mgmt: ['Reports & Key Details', 'Management Reports'], activity: ['Admin', 'Activity Log'], sent: ['Course Management', 'Schedule Sent']
 };
 
 function sbGo(tab) {

@@ -1,7 +1,7 @@
 // StudyMEDIC Course Calendar — extra modules
 //   1. Calendar view (sessions + key dates, month grid)
 //   2. Mentor Assignment Report (back-to-back, overloaded, no sessions)
-//   3. Streams, Owners & Key Dates (coordinator / team lead per stream, batch counts, key dates)
+//   3. Owners & Key Dates (coordinator / team lead per stream, batch counts, key dates)
 // Uses the shared data loaded by app.js: allSessionsCache, allMentorsCache, allBatchesCache,
 // visibleBatchIds, COURSE_STREAMS_MAP, currentUser, db, esc(), sessionUtcRange(), MONTHS.
 
@@ -35,13 +35,14 @@ function renderExtraTab(tab) {
   else if (tab === 'sent' && typeof renderSentTab === 'function') renderSentTab();
   else if (tab === 'mgmt' && typeof renderReportsTab === 'function') renderReportsTab();
   else if (tab === 'access' && typeof renderAccessPage === 'function') renderAccessPage();
+  else if (typeof PLANNED_PAGES !== 'undefined' && PLANNED_PAGES[tab]) renderPlannedPage(tab);
 }
 
 // ==================== SHARED HELPERS ====================
-registerModule({ key: 'calendar', name: 'Calendar', category: 'Workspace', description: 'Month / week calendar of sessions', actions: ['view'], sort: 50, tabs: ['calendar'] });
-registerModule({ key: 'mentor_report', name: 'Mentor Assignment Report', category: 'Mentors', description: 'Mentor hours and assignments', actions: ['view', 'export'], sort: 80, tabs: ['report'] });
-registerModule({ key: 'streams', name: 'Streams & Owners', category: 'Planning', description: 'Stream owners (coordinator / team lead per stream)', actions: ['view', 'edit'], sort: 90, tabs: ['streams'] });
-registerModule({ key: 'key_dates', name: 'Key Dates', category: 'Planning', description: 'Exam, mock and revision dates. Creators can edit their own.', actions: ['view', 'create', 'edit', 'delete'], sort: 100, tabs: ['streams'] });
+registerModule({ key: 'calendar', name: 'Calendar', category: 'Course Management', description: 'Month / week calendar of sessions', actions: ['view'], sort: 50, tabs: ['calendar'] });
+registerModule({ key: 'mentor_report', name: 'Mentor Assignment Report', category: 'Mentor Hub', description: 'Mentor hours and assignments', actions: ['view', 'export'], sort: 80, tabs: ['report'] });
+registerModule({ key: 'streams', name: 'Streams & Owners', category: 'Reports & Key Details', description: 'Stream owners (coordinator / team lead per stream)', actions: ['view', 'edit'], sort: 90, tabs: ['streams'] });
+registerModule({ key: 'key_dates', name: 'Key Dates', category: 'Reports & Key Details', description: 'Exam, mock and revision dates. Creators can edit their own.', actions: ['view', 'create', 'edit', 'delete'], sort: 100, tabs: ['streams'] });
 registerModule({ key: 'activity_log', name: 'Activity Log', category: 'Admin', description: 'History of every change and sign-in', actions: ['view', 'export'], sort: 130, tabs: ['activity'] });
 const canManage = () => can('streams', 'edit');
 const docKey = name => String(name || '').trim().toLowerCase();
