@@ -28,6 +28,23 @@ function tkDue(t) {
   const rel = !tkOpen(t) ? '' : d < 0 ? ` · ${-d} day${d === -1 ? '' : 's'} overdue` : d === 0 ? ' · today' : d === 1 ? ' · tomorrow' : ` · in ${d} days`;
   return `<span class="${cls}">${esc(fmtDMY(t.due_date))}${rel}</span>`;
 }
+const tkDays = (from, to) => Math.max(0, Math.round((new Date(String(to || localDateStr()).slice(0, 10) + 'T00:00:00') - new Date(String(from).slice(0, 10) + 'T00:00:00')) / 864e5));
+const tkAge = t => tkDays(t.created_at);                                   // days since it was assigned
+const tkTook = t => (t.completed_at ? tkDays(t.created_at, t.completed_at) : null);
+const tkPlural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+// Why the person who assigned a task should follow it up now (null = nothing to chase).
+function tkFollowReason(t) {
+  if (!tkOpen(t)) return null;
+  const today = localDateStr();
+  if (tkOverdue(t)) return { sev: 3, text: `Overdue by ${tkPlural(tkDays(t.due_date), 'day')}` };
+  if (t.follow_up_date && t.follow_up_date <= today) return { sev: 2, text: t.follow_up_date === today ? 'Follow-up date is today' : `Follow-up date was ${fmtDMY(t.follow_up_date)}` };
+  if (t.due_date && t.due_date <= addDays(today, 1)) return { sev: 2, text: t.due_date === today ? 'Due today' : 'Due tomorrow' };
+  if (t.follow_up_date && t.follow_up_date > today) return null;   // you chose to chase it later
+  const still = tkDays(t.status_changed_at || t.created_at);
+  if (t.status === 'Open' && still >= 3) return { sev: 1, text: `Not started after ${tkPlural(still, 'day')}` };
+  if (t.status === 'In progress' && still >= 7) return { sev: 1, text: `No update for ${tkPlural(still, 'day')}` };
+  return null;
+}
 const tkPill = (txt, cls) => `<span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${cls}">${esc(txt)}</span>`;
 
 async function loadTasks() {
@@ -41,7 +58,7 @@ async function tkRefreshViews() {
   await loadTasks();
   if (activeHomeTab === 'tasks') renderTasksPage();
   if (activeHomeTab === 'teamdir' && typeof renderTeamDirectory === 'function') renderTeamDirectory();
-  if (activeHomeTab === 'my') renderMyTasksPanel();
+  if (activeHomeTab === 'my') { renderMyTasksPanel(); renderAssignedPanel(); }
   if (typeof refreshNotifications === 'function') refreshNotifications();
 }
 
@@ -64,15 +81,17 @@ async function openTaskDialog(opts = {}) {
           ${staff.map(u => `<option value="${esc(u.user_id)}" ${u.user_id === to ? 'selected' : ''}>${esc(u.full_name)} (${esc(roleLabel(u.role))})</option>`).join('')}</select></label>
         <label class="acc-lbl">Due date <span class="font-normal text-slate-400">(optional)</span><input name="due" type="date" class="acc-in" value="${esc(t ? t.due_date || '' : '')}"></label>
         <label class="acc-lbl">Priority<select name="priority" class="acc-in bg-white">${TASK_PRIORITIES.map(p => `<option ${(t ? t.priority : 'Medium') === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
-        ${t ? `<label class="acc-lbl">Status<select name="status" class="acc-in bg-white">${TASK_STATUSES.map(p => `<option ${t.status === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label>` : '<span></span>'}
+        <label class="acc-lbl">Follow-up date <span class="font-normal text-slate-400">(optional, for you)</span><input name="follow" type="date" class="acc-in" value="${esc(t ? t.follow_up_date || '' : '')}"></label>
+        ${t ? `<label class="acc-lbl">Status<select name="status" class="acc-in bg-white">${TASK_STATUSES.map(p => `<option ${t.status === p ? 'selected' : ''}>${p}</option>`).join('')}</select></label>` : ''}
         <label class="acc-lbl sm:col-span-2">Related batch <span class="font-normal text-slate-400">(optional)</span><select name="batch" class="acc-in bg-white"><option value="">None</option>
           ${batches.map(b => `<option value="${esc(b.id)}" ${(t ? t.batch_id : opts.batch) === b.id ? 'selected' : ''}>${esc(b.batch_code)} · ${esc(b.batch_name)}</option>`).join('')}</select></label>
       </div>
-      <p class="text-xs text-slate-500">The person sees it on their Dashboard and in the 🔔 bell, and can update the status.</p>`,
+      <p class="text-xs text-slate-500">The person sees it on their Dashboard and in the 🔔 bell, and can update the status. You track it under "Tasks I've assigned" on your Dashboard; on the follow-up date it comes up for you to chase.</p>`,
     form: f => (!(f.title || '').trim() ? 'Please describe the task.' : !f.to ? 'Choose who the task is for.' : '')
   });
   if (!v) return;
-  const row = { title: v.title.trim(), details: (v.details || '').trim() || null, assigned_to: v.to, due_date: v.due || null, priority: v.priority, batch_id: v.batch || null };
+  const row = { title: v.title.trim(), details: (v.details || '').trim() || null, assigned_to: v.to, due_date: v.due || null, priority: v.priority, batch_id: v.batch || null,
+    follow_up_date: v.follow || null };
   let res;
   if (t) res = await db.from('tasks').update({ ...row, status: v.status }).eq('id', t.id).select('id');
   else res = await db.from('tasks').insert([{ ...row, status: 'Open', assigned_by: currentUser.user_id }]).select('id');
@@ -124,10 +143,10 @@ function tkRowHtml(t, opts = {}) {
       ${t.status_note ? `<div class="text-xs text-emerald-800 mt-0.5">📝 ${esc(t.status_note)}</div>` : ''}
       ${b ? `<button type="button" onclick="openBatchWorkspace('${esc(b.id)}')" class="text-[11px] font-mono text-blue-800 hover:underline">${esc(b.batch_code)}</button>` : ''}</td>
     ${opts.hideTo ? '' : `<td class="py-2.5 px-3 text-sm whitespace-nowrap">${esc(tkName(t.assigned_to))}</td>`}
-    ${opts.hideBy ? '' : `<td class="py-2.5 px-3 text-xs text-slate-600 whitespace-nowrap">${esc(tkName(t.assigned_by))}${t.created_at ? `<div class="text-slate-400">${esc(fmtDMY(String(t.created_at).slice(0, 10)))}</div>` : ''}</td>`}
-    <td class="py-2.5 px-3 text-xs whitespace-nowrap">${tkDue(t)}</td>
+    ${opts.hideBy ? '' : `<td class="py-2.5 px-3 text-xs text-slate-600 whitespace-nowrap">${esc(tkName(t.assigned_by))}${t.created_at ? `<div class="text-slate-400">${esc(fmtDMY(String(t.created_at).slice(0, 10)))}${tkOpen(t) ? ` · ${tkAge(t) ? tkPlural(tkAge(t), 'day') + ' ago' : 'today'}` : ''}</div>` : ''}</td>`}
+    <td class="py-2.5 px-3 text-xs whitespace-nowrap">${tkDue(t)}${t.follow_up_date && tkOpen(t) && (t.assigned_by === currentUser.user_id || can('tasks', 'edit')) ? `<div class="text-[10px] text-violet-700 mt-0.5">Follow up ${esc(fmtDMY(t.follow_up_date))}</div>` : ''}</td>
     <td class="py-2.5 px-3">${tkPill(t.priority, TASK_PRI_CLS[t.priority])}</td>
-    <td class="py-2.5 px-3">${tkStatusCell(t)}${t.completed_at ? `<div class="text-[10px] text-slate-500 mt-0.5">${esc(fmtDMY(String(t.completed_at).slice(0, 10)))}</div>` : ''}</td>
+    <td class="py-2.5 px-3">${tkStatusCell(t)}${t.completed_at ? `<div class="text-[10px] text-slate-500 mt-0.5">${esc(fmtDMY(String(t.completed_at).slice(0, 10)))}${t.created_at ? ` · ${tkTook(t) ? `took ${tkPlural(tkTook(t), 'day')}` : 'done the same day'}` : ''}</div>` : ''}</td>
     <td class="py-2.5 px-3 text-right whitespace-nowrap">
       ${tkCanEdit(t) ? `<button type="button" title="Edit task" aria-label="Edit task" onclick="openTaskDialog({task: (tasksCache || []).find(x => x.id === '${t.id}')})" class="tk-btn">✎</button>` : ''}
       ${tkCanDelete(t) ? `<button type="button" title="Delete task" aria-label="Delete task" onclick="deleteTask('${t.id}')" class="tk-btn is-danger">🗑</button>` : ''}</td></tr>`;
@@ -225,6 +244,105 @@ async function renderMyTasksPanel() {
       const rank = { high: 0, med: 1, info: 2 };
       items.sort((a, b) => rank[a.sev] - rank[b.sev] || String(a.sort).localeCompare(String(b.sort)));
     } catch (_) { /* tasks are optional for the bell */ }
+    return items;
+  };
+})();
+
+// ---------- Dashboard: "Tasks I've assigned" (the assigner's follow-up view) ----------
+const TK_AGE_BUCKETS = [['0–3 days', 0, 3, '#10b981'], ['4–7 days', 4, 7, '#3b82f6'], ['8–14 days', 8, 14, '#f59e0b'], ['15+ days', 15, 1e9, '#dc2626']];
+const tkAsg = { age: '', show: 'follow' };
+async function renderAssignedPanel() {
+  const slot = document.getElementById('my-assigned-slot');
+  if (!slot || !currentUser) return;
+  if (!tasksCache || Date.now() - tasksLoadedAt > 60000) await loadTasks();
+  const me = currentUser.user_id, today = localDateStr();
+  const mine = (tasksCache || []).filter(t => t.assigned_by === me && t.assigned_to !== me);
+  if (!mine.length) { slot.innerHTML = ''; return; }
+  const pending = mine.filter(tkOpen), overdue = pending.filter(tkOverdue);
+  const d30 = addDays(today, -30);
+  const done30 = mine.filter(t => t.status === 'Done' && String(t.completed_at).slice(0, 10) >= d30);
+  const avgTook = done30.length ? (done30.reduce((n, t) => n + tkTook(t), 0) / done30.length) : null;
+  const onTime = done30.filter(t => t.due_date).length ? Math.round(done30.filter(t => t.due_date && String(t.completed_at).slice(0, 10) <= t.due_date).length / done30.filter(t => t.due_date).length * 100) : null;
+  const follow = pending.map(t => ({ t, r: tkFollowReason(t) })).filter(x => x.r).sort((a, b) => b.r.sev - a.r.sev || tkAge(b.t) - tkAge(a.t));
+  const buckets = TK_AGE_BUCKETS.map(([l, a, z, c]) => ({ l, c, list: pending.filter(t => tkAge(t) >= a && tkAge(t) <= z) }));
+  const maxB = Math.max(1, ...buckets.map(b => b.list.length));
+  const recent = mine.filter(t => t.status === 'Done' && String(t.completed_at).slice(0, 10) >= addDays(today, -14))
+    .sort((a, b) => String(b.completed_at).localeCompare(String(a.completed_at)));
+  const chip = (n, l, sub, cls, show) => `<button type="button" onclick="tkAsg.show='${show}'; tkAsg.age=''; renderAssignedPanel()" class="tk-kpi ${tkAsg.show === show && !tkAsg.age ? 'is-on' : ''}">
+    <span class="md-k">${l}</span><span class="block text-2xl font-bold mt-0.5 ${cls}">${n}</span><span class="block text-[11px] text-slate-500">${sub}</span></button>`;
+  let list, title, empty;
+  if (tkAsg.age) { const b = buckets.find(x => x.l === tkAsg.age); list = tkSort(b ? b.list : []); title = `Pending ${tkAsg.age} since assigned`; empty = 'None.'; }
+  else if (tkAsg.show === 'pending') { list = tkSort(pending); title = 'All pending tasks you assigned'; empty = 'Nothing pending. 🎉'; }
+  else if (tkAsg.show === 'overdue') { list = tkSort(overdue); title = 'Overdue'; empty = 'Nothing overdue. 🎉'; }
+  else if (tkAsg.show === 'done') { list = null; title = 'Completed in the last 14 days'; empty = 'Nothing completed in the last 14 days.'; }
+  else { list = null; title = 'Follow up now'; empty = 'Nothing to chase right now. 🎉'; }
+  const followHtml = follow.length ? `<ul class="divide-y divide-slate-100">${follow.map(({ t, r }) => `<li class="py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span class="tk-reason is-${r.sev}">${esc(r.text)}</span>
+      <span class="font-semibold text-slate-900">${esc(t.title)}</span>
+      <span class="text-xs text-slate-600">→ ${esc(tkName(t.assigned_to))} · ${tkPill(t.status, TASK_ST_CLS[t.status])} · assigned ${tkAge(t) ? tkPlural(tkAge(t), 'day') + ' ago' : 'today'}${t.due_date ? ` · due ${esc(fmtDMY(t.due_date))}` : ''}</span>
+      <span class="ml-auto flex items-center gap-1.5 text-xs">
+        <label class="text-slate-500">Follow up <input type="date" value="${esc(t.follow_up_date || '')}" min="${today}" onchange="setTaskFollowUp('${t.id}', this.value)" class="border border-slate-300 rounded px-1.5 py-0.5 text-xs" aria-label="Follow-up date for ${esc(t.title)}"></label>
+        <button type="button" onclick="openTaskDialog({task: (tasksCache || []).find(x => x.id === '${t.id}')})" class="tk-btn" title="Edit task" aria-label="Edit task">✎</button></span></li>`).join('')}</ul>`
+    : `<p class="py-4 text-sm text-slate-500 text-center">${empty}</p>`;
+  const doneHtml = recent.length ? `<ul class="divide-y divide-slate-100">${recent.map(t => `<li class="py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span class="tk-reason is-ok">✓ ${esc(fmtDMY(String(t.completed_at).slice(0, 10)))}</span>
+      <span class="font-semibold text-slate-900">${esc(t.title)}</span>
+      <span class="text-xs text-slate-600">by ${esc(tkName(t.assigned_to))} · ${tkTook(t) ? `took ${tkPlural(tkTook(t), 'day')}` : 'done the same day'}${t.due_date ? (String(t.completed_at).slice(0, 10) <= t.due_date ? ' · <span class="text-emerald-700 font-semibold">on time</span>' : ` · <span class="text-red-700 font-semibold">${tkPlural(tkDays(t.due_date, t.completed_at), 'day')} late</span>`) : ''}</span>
+      ${t.status_note ? `<span class="text-xs text-emerald-800">📝 ${esc(t.status_note)}</span>` : ''}</li>`).join('')}</ul>`
+    : `<p class="py-4 text-sm text-slate-500 text-center">${empty}</p>`;
+  slot.innerHTML = `<section id="my-assigned" class="bg-white rounded-xl border border-slate-200 overflow-hidden mb-5">
+    <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+      <h3 class="font-bold text-slate-800">📤 Tasks I've assigned <span class="text-sm font-normal text-slate-500">(${mine.length} in total)</span></h3>
+      <span class="flex gap-2">
+        ${can('tasks', 'create') ? '<button type="button" onclick="openTaskDialog()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-900 text-white hover:bg-blue-800">＋ Assign task</button>' : ''}
+        ${canOpenTab('tasks') ? `<button type="button" onclick="tkState.scope='byme'; tkState.status='active'; sbGo('tasks')" class="text-xs font-semibold text-blue-800 hover:underline">Open all →</button>` : ''}</span>
+    </div>
+    <div class="p-4 space-y-4">
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        ${chip(follow.length, 'Follow up now', 'need chasing', follow.length ? 'text-violet-700' : 'text-slate-900', 'follow')}
+        ${chip(pending.length, 'Pending', `${pending.filter(t => t.status === 'In progress').length} in progress · ${pending.filter(t => t.status === 'Open').length} not started`, 'text-blue-800', 'pending')}
+        ${chip(overdue.length, 'Overdue', 'past the due date', overdue.length ? 'text-red-700' : 'text-slate-900', 'overdue')}
+        ${chip(done30.length, 'Done (30 days)', onTime === null ? 'completed' : `${onTime}% on time`, 'text-emerald-700', 'done')}
+        <div class="tk-kpi"><span class="md-k">Avg. time to finish</span><span class="block text-2xl font-bold mt-0.5 text-slate-900">${avgTook === null ? '—' : avgTook.toFixed(1)}</span><span class="block text-[11px] text-slate-500">days (last 30 days)</span></div>
+      </div>
+      <div>
+        <p class="md-k mb-1.5">Pending by age <span class="normal-case font-normal text-slate-400">· days since you assigned them; click to list</span></p>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">${buckets.map(b => `<button type="button" onclick="tkAsg.age = tkAsg.age === '${b.l}' ? '' : '${b.l}'; renderAssignedPanel()" class="tk-age ${tkAsg.age === b.l ? 'is-on' : ''}" title="${b.list.length} pending ${b.l}">
+          <span class="flex justify-between text-xs"><span class="font-semibold text-slate-700">${b.l}</span><b class="text-slate-900">${b.list.length}</b></span>
+          <span class="block h-2 mt-1.5 rounded-full bg-slate-100 overflow-hidden"><span class="block h-full rounded-full" style="width:${b.list.length / maxB * 100}%;background:${b.c}"></span></span></button>`).join('')}</div>
+      </div>
+      <div>
+        <p class="md-sec mb-1">${title}</p>
+        ${tkAsg.show === 'done' && !tkAsg.age ? doneHtml : list ? `<div class="border border-slate-200 rounded-lg overflow-hidden">${tkTable(list, { hideBy: true, empty })}</div>` : followHtml}
+      </div>
+    </div></section>`;
+}
+
+async function setTaskFollowUp(id, date) {
+  const { data, error } = await db.from('tasks').update({ follow_up_date: date || null }).eq('id', id).select('id');
+  if (error || !data || !data.length) return accToast(error ? error.message : 'Only the person who assigned the task can set its follow-up date.', 'err');
+  accToast(date ? `Follow-up set for ${fmtDMY(date)}.` : 'Follow-up date cleared.');
+  await tkRefreshViews();
+}
+
+// Bell for the assigner: tasks to chase (overdue, follow-up date reached, due today/tomorrow).
+(function hookAssignerNotifications() {
+  if (typeof buildNotifications !== 'function') return;
+  const orig = buildNotifications;
+  window.buildNotifications = async function () {
+    const items = await orig();
+    try {
+      (tasksCache || []).filter(t => t.assigned_by === currentUser.user_id && t.assigned_to !== currentUser.user_id).forEach(t => {
+        const r = tkFollowReason(t);
+        if (!r || r.sev < 2) return;
+        items.push({ key: `taskfu:${t.id}:${t.status}:${t.due_date}:${t.follow_up_date}`, sev: r.sev === 3 ? 'high' : 'med', ico: '📤',
+          title: `Follow up: ${t.title}`, text: `${r.text} · assigned to ${tkName(t.assigned_to)} · ${t.status}`,
+          when: t.follow_up_date && t.follow_up_date <= localDateStr() ? 'Follow-up' : t.due_date ? notifWhen(t.due_date) : '', sort: t.due_date || t.follow_up_date || localDateStr(),
+          open: () => { showView('view-home'); tkAsg.show = 'follow'; tkAsg.age = ''; switchHomeTab('my'); setTimeout(() => document.getElementById('my-assigned')?.scrollIntoView({ behavior: 'smooth' }), 300); } });
+      });
+      const rank = { high: 0, med: 1, info: 2 };
+      items.sort((a, b) => rank[a.sev] - rank[b.sev] || String(a.sort).localeCompare(String(b.sort)));
+    } catch (_) { /* optional */ }
     return items;
   };
 })();

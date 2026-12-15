@@ -92,6 +92,7 @@ function renderMyDashboard() {
     box.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-3 mb-4"><h2 class="text-lg font-bold text-slate-800">Dashboard — ${myEsc(person)}</h2>${picker}</div>
       <div id="my-tasks-slot"></div>
+      <div id="my-assigned-slot"></div>
       <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-600">
         <p class="text-3xl mb-2">🗂️</p>
         <p class="font-semibold text-slate-800">${who === currentUser.user_id ? 'No batches are assigned to you yet.' : `${myEsc(person)} has no batches assigned.`}</p>
@@ -230,6 +231,7 @@ function renderMyDashboard() {
     ${upBatchesHtml}
 
     <div id="my-tasks-slot"></div>
+      <div id="my-assigned-slot"></div>
 
     <div class="grid lg:grid-cols-3 gap-4 mb-5">
       <section id="my-today" class="lg:col-span-2 bg-white rounded-xl border border-slate-200 overflow-hidden">
@@ -278,5 +280,5 @@ function myAfterHomeLoad() {
 // "My tasks" panel (tasks.js) fills #my-tasks-slot after each render.
 (function () {
   const orig = renderMyDashboard;
-  window.renderMyDashboard = function () { const r = orig.apply(this, arguments); if (typeof renderMyTasksPanel === 'function') renderMyTasksPanel(); return r; };
+  window.renderMyDashboard = function () { const r = orig.apply(this, arguments); if (typeof renderMyTasksPanel === 'function') { renderMyTasksPanel(); renderAssignedPanel(); } return r; };
 })();
