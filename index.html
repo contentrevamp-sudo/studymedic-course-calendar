@@ -88,7 +88,7 @@
         <div class="sb-gbody" id="sbg-mentors" role="group" aria-label="Mentor Hub"><div class="sb-ginner">
           <button aria-label="Mentor Occupancy" type="button"  data-sbtab="mentors" onclick="sbGo('mentors')" data-tip="Mentor Occupancy" class="sb-item sb-sub "><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="sb-label">Mentor Occupancy</span></button>
           <button aria-label="Mentor Assignment Report" type="button"  data-sbtab="report" onclick="sbGo('report')" data-tip="Mentor Assignment Report" class="sb-item sb-sub "><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15v2M11 11v6M15 7v10M19 12v5"/></svg><span class="sb-label">Mentor Assignment Report</span></button>
-          <button aria-label="Mentor Directory" type="button" data-sbtab="mentordir" onclick="sbGo('mentordir')" data-tip="Mentor Directory" class="sb-item sb-sub hidden"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8 17a4 4 0 0 1 8 0"/></svg><span class="sb-label">Mentor Directory</span><span class="sb-soon" title="Coming soon" aria-hidden="true"></span></button>
+          <button aria-label="Mentor Directory" type="button" data-sbtab="mentordir" onclick="sbGo('mentordir')" data-tip="Mentor Directory" class="sb-item sb-sub hidden"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8 17a4 4 0 0 1 8 0"/></svg><span class="sb-label">Mentor Directory</span></button>
           <button aria-label="Mentor Payout" type="button" data-sbtab="payout" onclick="sbGo('payout')" data-tip="Mentor Payout" class="sb-item sb-sub hidden"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/></svg><span class="sb-label">Mentor Payout</span><span class="sb-soon" title="Coming soon" aria-hidden="true"></span></button>
         </div></div>
       </div>
@@ -247,6 +247,7 @@
           Activity Log
         </button>
         <button onclick="switchHomeTab('access')" id="tab-btn-access" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">Manage Users</button>
+        <button onclick="switchHomeTab('mentordir')" id="tab-btn-mentordir" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">Mentor Directory</button>
       </div>
 
       <!-- Tab 1: Batches Table -->
@@ -338,6 +339,7 @@
       <div id="home-tab-activity" class="hidden"></div>
       <div id="home-tab-sent" class="hidden"></div>
       <div id="home-tab-access" class="hidden"></div>
+      <div id="home-tab-mentordir" class="hidden"></div>
     </main>
 
     <!-- VIEW B: CREATE NEW BATCH PAGE -->
@@ -667,6 +669,7 @@
       <button type="button" onclick="closeMobileMenu(); openNewBatchView()" class="create-batch-btn msheet-btn text-emerald-700 font-bold">＋ Create New Batch</button>
       <button type="button" onclick="mobileGo('mentors')" class="msheet-btn">👩‍⚕️ Mentor Occupancy &amp; Availability</button>
       <button type="button" onclick="mobileGo('report')" class="msheet-btn">📊 Mentor Assignment Report</button>
+      <button type="button" onclick="mobileGo('mentordir')" class="hidden msheet-btn">📇 Mentor Directory</button>
       <button type="button" onclick="mobileGo('streams')" class="msheet-btn">🧭 Owners &amp; Key Dates</button>
       <button type="button" id="msheet-admin-mentors" onclick="closeMobileMenu(); openNewMentor()" class="hidden msheet-btn">＋ Add Mentor</button>
       <button type="button" id="msheet-admin-users" onclick="closeMobileMenu(); showView('view-home'); switchHomeTab('access')" class="hidden msheet-btn">👥 Manage Users</button>
@@ -769,6 +772,7 @@
   <script src="prefs.js"></script>
   <script src="sent.js"></script>
   <script src="users-admin.js"></script>
+  <script src="mentordir.js"></script>
   <script src="sidebar.js"></script>
   <script src="dateinput.js"></script>
   <script src="notifications.js"></script>

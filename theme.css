@@ -599,3 +599,47 @@ body.theme-prime .acc-legend { border-color: var(--pv-border); color: var(--pv-t
 /* planned pages in the sidebar (planned.js) */
 .sb-soon { margin-left: auto; flex: none; width: 7px; height: 7px; border-radius: 999px; background: #fbbf24; opacity: .85; }
 body.sb-collapsed .sb-item .sb-soon { display: none; }
+
+/* ======================= Mentor Directory (mentordir.js) ======================= */
+.md-kpi { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 16px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 2px rgba(15,23,42,.04); transition: box-shadow .15s; }
+.md-kpi:disabled { cursor: default; }
+.md-k { display: block; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #64748b; }
+.md-ico { flex: none; width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 800; }
+.md-arc { cursor: pointer; transition: stroke-width .15s, opacity .15s; }
+.md-arc:hover, .md-arc.is-on { stroke-width: 18; }
+.md-donut-n { font-size: 22px; font-weight: 800; fill: #0f172a; }
+.md-donut-l { font-size: 8px; font-weight: 700; letter-spacing: .08em; fill: #64748b; }
+.md-leg { text-align: left; padding: 6px 10px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
+.md-leg:hover, .md-leg.is-on { border-color: #243D6B; background: #eef2f7; }
+.md-table th { text-align: left; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: #64748b; padding: 10px 12px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+.md-table td { padding: 10px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+.md-row { cursor: pointer; }
+.md-row:hover, .md-row.is-open { background: #f5f8fc; }
+.md-detail > td { padding: 0 !important; background: #fbfcfe; border-bottom: 1px solid #e2e8f0; }
+.md-chev { display: inline-block; font-size: 18px; transition: transform .2s; }
+.md-chev.is-open { transform: rotate(90deg); }
+.md-chip { display: inline-block; padding: 1px 8px; border-radius: 6px; background: #eff6ff; color: #1e40af; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.md-chip.is-stream { background: #f5f3ff; color: #6d28d9; }
+.md-chip.is-more { background: #f1f5f9; color: #475569; }
+.md-contact { width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #dbeafe; background: #eff6ff; color: #1d4ed8; font-size: 14px; font-weight: 700; }
+.md-contact:hover { background: #dbeafe; }
+.md-contact.is-wa { border-color: #bbf7d0; background: #f0fdf4; color: #15803d; font-size: 12px; }
+.md-contact.is-off { border-color: #e2e8f0; background: #f8fafc; color: #cbd5e1; }
+.md-sec { font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #243D6B; }
+.md-bar-v { font-size: 12px; font-weight: 700; fill: #334155; }
+.md-bar-l { font-size: 12px; fill: #64748b; }
+.md-pg { padding: 4px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font-weight: 600; }
+.md-pg:disabled { opacity: .4; }
+body.theme-prime .md-kpi, body.theme-prime .md-pg { background: var(--pv-surface); border-color: var(--pv-border); }
+body.theme-prime .md-table th, body.theme-prime .md-leg { background: var(--pv-surface-2); border-color: var(--pv-border); color: var(--pv-text-4); }
+body.theme-prime .md-table td { border-color: var(--pv-border); }
+body.theme-prime .md-row:hover, body.theme-prime .md-row.is-open, body.theme-prime .md-detail > td { background: var(--pv-surface-3); }
+body.theme-prime .md-donut-n { fill: var(--pv-text); }
+body.theme-prime .md-chip { background: #1e3a8a55; color: #bfdbfe; }
+body.theme-prime .md-chip.is-stream { background: #5b21b655; color: #ddd6fe; }
+@media print {
+  body.md-printing * { visibility: hidden; }
+  body.md-printing #home-tab-mentordir, body.md-printing #home-tab-mentordir * { visibility: visible; }
+  body.md-printing #home-tab-mentordir { position: absolute; left: 0; top: 0; width: 100%; }
+  body.md-printing .md-noprint { display: none !important; }
+}

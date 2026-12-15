@@ -35,6 +35,7 @@ function renderExtraTab(tab) {
   else if (tab === 'sent' && typeof renderSentTab === 'function') renderSentTab();
   else if (tab === 'mgmt' && typeof renderReportsTab === 'function') renderReportsTab();
   else if (tab === 'access' && typeof renderAccessPage === 'function') renderAccessPage();
+  else if (tab === 'mentordir' && typeof renderMentorDirectory === 'function') renderMentorDirectory();
   else if (typeof PLANNED_PAGES !== 'undefined' && PLANNED_PAGES[tab]) renderPlannedPage(tab);
 }
 

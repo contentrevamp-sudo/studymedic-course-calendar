@@ -479,7 +479,7 @@ function showView(viewId) {
   if (viewId === 'view-home') loadHomeDashboard();
 }
 
-const HOME_TABS = ['my', 'batches', 'mentors', 'today', 'calendar', 'report', 'streams', 'mgmt', 'activity', 'sent', 'access'];
+const HOME_TABS = ['my', 'batches', 'mentors', 'today', 'calendar', 'report', 'streams', 'mgmt', 'activity', 'sent', 'access', 'mentordir'];
 let activeHomeTab = 'my';   // every sign-in lands on the Dashboard
 
 function switchHomeTab(tab) {

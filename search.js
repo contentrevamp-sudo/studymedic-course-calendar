@@ -57,6 +57,7 @@ function srchBuildIndex() {
   [
     ['Course Batches', 'batches dashboard list running upcoming completed dropped', go('batches'), canOpenTab('batches')],
     ['Mentors', 'mentor list doctors faculty', go('mentors'), canOpenTab('mentors')],
+    ['Mentor Directory', 'mentor directory contacts email phone list', go('mentordir'), canOpenTab('mentordir')],
     ['Today', 'today sessions schedule', go('today'), canOpenTab('today')],
     ['Calendar', 'calendar month week', go('calendar'), canOpenTab('calendar')],
     ['Mentor Report', 'report mentor hours workload', go('report'), canOpenTab('report')],

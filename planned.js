@@ -5,7 +5,6 @@
 // with its real actions, and access is granted in Manage Users → Roles & Permissions.
 
 const PLANNED_PAGES = {
-  mentordir: { title: 'Mentor Directory', group: 'Mentor Hub', ico: '📇' },
   payout: { title: 'Mentor Payout', group: 'Mentor Hub', ico: '💳' },
   teamdir: { title: 'Team Directory', group: 'Team Management', ico: '🧑‍🤝‍🧑' },
   tasks: { title: 'Task Assignments', group: 'Team Management', ico: '✅' },
