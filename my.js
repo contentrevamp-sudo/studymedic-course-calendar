@@ -110,7 +110,8 @@ function renderMyDashboard() {
     return `<tr class="hover:bg-slate-50 cursor-pointer" onclick="srchOpenSession('${s.batch_id}','${s.id}')" title="Open this session in its batch">
       <td class="px-3 py-2.5 whitespace-nowrap"><span class="font-semibold text-slate-800">${shortDate(s.session_date)}</span><span class="text-xs text-slate-500"> · ${myDay(s.session_date)}</span></td>
       <td class="px-3 py-2.5 whitespace-nowrap text-slate-700">${myTime(s)}</td>
-      <td class="px-3 py-2.5"><span class="font-mono text-xs text-blue-800 font-semibold">${myEsc((s._codes || [b.batch_code]).join(' + '))}</span>${(s._codes || []).length > 1 ? ' <span class="club-tag">Clubbed</span>' : ''}<div class="text-[11px] text-slate-500">${myEsc(b.course_name || '')} / ${myEsc(b.stream_name || '')}</div></td>
+      <td class="px-3 py-2.5"><span class="font-mono text-xs text-blue-800 font-semibold">${myEsc((s._codes || [b.batch_code]).join(' + '))}</span>${(s._codes || []).length > 1 ? ' <span class="club-tag">Clubbed</span>' : ''}${(s._codes || [b.batch_code]).map(code => { const x = (typeof allBatchesCache !== 'undefined' ? allBatchesCache : []).find(y => y.batch_code === code) || (code === b.batch_code ? b : null);
+        return x && x.batch_name ? `<div class="text-xs font-semibold text-slate-800 break-words max-w-[340px]">${myEsc(x.batch_name)}</div>` : ''; }).join('')}<div class="text-[11px] text-slate-500">${myEsc(b.course_name || '')} / ${myEsc(b.stream_name || '')}</div></td>
       <td class="px-3 py-2.5"><span class="font-semibold text-slate-800">${myEsc(s.session_no || '')}</span><div class="text-xs text-slate-600">${myEsc(s.session_name || '')}</div></td>
       <td class="px-3 py-2.5 text-slate-700">${m ? myEsc(m) : '<span class="text-orange-700 font-semibold">Mentor TBC</span>'}</td>
       <td class="px-3 py-2.5">${myStatusPill(s)}</td></tr>`;
