@@ -22,11 +22,14 @@ const STATUSES = ['TBC', 'Confirmed', 'Postponed', 'Preponed', 'Cancelled'];
 // Older status names (before 16 Dec 2026) that still mean "not confirmed yet".
 const TBC_STATUSES = ['TBC', 'To be confirmed', 'Pending', 'Newly added Module'];
 function isTbcStatus(st) { return !st || TBC_STATUSES.includes(st); }
-// Confirmed or Preponed (moved earlier, still taking place).
-function isConfirmedStatus(st) { return st === 'Confirmed' || st === 'Preponed'; }
+// Postponed / Preponed: moved to a new date (it still takes place there); the mentor re-confirms → Confirmed.
+const MOVED_STATUSES = ['Postponed', 'Preponed'];
+function isConfirmedStatus(st) { return st === 'Confirmed'; }
+// Still waiting for the mentor: TBC, or moved and not re-confirmed yet.
+function isAwaitingStatus(st) { return isTbcStatus(st) || MOVED_STATUSES.includes(st); }
 function statusLabel(st) { return isTbcStatus(st) ? 'TBC' : st === 'Not done' ? 'Cancelled' : st; }
-// Cancelled and Postponed sessions won't run on their date: they don't book the mentor or count as live.
-const OFF_STATUSES = ['Cancelled', 'Postponed'];
+// Cancelled sessions won't run: they don't book the mentor or count as live. (Postponed / Preponed run on their new date.)
+const OFF_STATUSES = ['Cancelled'];
 function isOffSession(s) { return OFF_STATUSES.includes(s && s.confirmation_status); }
 // Minutes ahead of UTC for each timezone option on the session form.
 const TZ_OFFSET_MIN = { IST: 330, GMT: 0, PST: -480 };
@@ -591,7 +594,7 @@ setInterval(() => renderGreeting(), 60 * 1000);
 let kpiLists = { running: [], assigned: [], today: [], pending: [] };
 function hasMentor(s) { return !s.is_tbc && Array.isArray(s.mentor_ids) && s.mentor_ids.length > 0; }
 function isConfirmedSession(s) { return s.confirmation_status === 'Confirmed' || s.confirmation_status === 'Completed'; }
-function isPendingSession(s) { return s.is_tbc || isTbcStatus(s.confirmation_status); }
+function isPendingSession(s) { return s.is_tbc || isAwaitingStatus(s.confirmation_status); }
 let dashBatches = [];
 let batchStageFilter = 'all';
 function setBatchStageFilter(k) { batchStageFilter = k; renderBatchesTable(); }
@@ -636,7 +639,7 @@ function renderBatchesTable() {
   bTbody.innerHTML = rows.map(b => {
     const bSes = effectiveBatchSessions(b).filter(s => !isOffSession(s));
     const conf = bSes.filter(s => s.confirmation_status === 'Confirmed').length;
-    const pend = bSes.filter(s => s.is_tbc || isTbcStatus(s.confirmation_status)).length;
+    const pend = bSes.filter(s => s.is_tbc || isAwaitingStatus(s.confirmation_status)).length;
     const dropped = batchStage(b) === 'Dropped';
     return `
       <tr class="hover:bg-slate-50 ${dropped ? 'opacity-60' : ''}">
@@ -1024,6 +1027,8 @@ function toggleTbcState() {
 // mode: null = adding a new session; otherwise the session being edited.
 function setSessionFormMode(session) {
   editingSessionId = session ? session.id : null;
+  if (!session) sesOrig = null;
+  if (typeof sesStatusSync === 'function') sesStatusSync();
   const title = document.getElementById('ses-form-title');
   const btn = document.getElementById('ses-submit-btn');
   const cancel = document.getElementById('ses-cancel-edit');
@@ -1059,8 +1064,11 @@ function startEditSession(id) {
   document.getElementById('ses-tz').value = s.timezone || 'IST';
   document.getElementById('ses-no').value = s.session_no || '';
   document.getElementById('ses-name').value = s.session_name || '';
-  document.getElementById('ses-status').value = s.confirmation_status;
+  document.getElementById('ses-status').value = statusLabel(s.confirmation_status);
   document.getElementById('ses-remarks').value = s.remarks || '';
+  sesOrig = { start: sessionUtcRange(s.session_date, s.start_time, s.end_time, s.timezone || 'IST')[0], status: statusLabel(s.confirmation_status), date: s.session_date, time: String(s.start_time).slice(0, 5), tz: s.timezone || 'IST' };
+  document.getElementById('ses-cancel-reason').value = s.cancel_reason || '';
+  sesStatusSync();
   const of = document.getElementById('ses-onlyfor'); if (of) of.value = s.only_for_batch || '';
   document.getElementById('ses-tbc').checked = !!s.is_tbc;
   selectedMentorIds = s.is_tbc ? [] : [...(s.mentor_ids || [])];
@@ -1076,6 +1084,9 @@ function cancelEditSession() {
   document.getElementById('ses-remarks').value = '';
   document.getElementById('ses-tbc').checked = false;
   document.getElementById('ses-status').value = 'TBC';
+  sesOrig = null;
+  document.getElementById('ses-cancel-reason').value = '';
+  sesStatusSync();
   document.getElementById('ses-no').value = `Session ${batchSessionsCache.filter(s => !s.only_for_batch).length + 1}`;
   const of = document.getElementById('ses-onlyfor'); if (of) of.value = '';
   document.getElementById('clash-alert-box').classList.add('hidden');
@@ -1115,7 +1126,7 @@ document.getElementById('add-session-form').addEventListener('submit', async (e)
       .select('*, batches!live_sessions_batch_id_fkey(course_name, stream_name, batch_name)')
       .gte('session_date', addDays(session_date, -1))
       .lte('session_date', addDays(session_date, 1))
-      .not('confirmation_status', 'in', '("Cancelled","Postponed")')
+      .neq('confirmation_status', 'Cancelled')
       .eq('is_tbc', false);
 
     if (nearErr) {
@@ -1158,6 +1169,18 @@ document.getElementById('add-session-form').addEventListener('submit', async (e)
     confirmation_status: document.getElementById('ses-status').value,
     remarks: document.getElementById('ses-remarks').value
   };
+  // Postponed / Preponed need the slot moved in that direction; Cancelled needs a reason (also enforced by the database).
+  const stCheck = sesStatusProblem();
+  if (stCheck) {
+    document.getElementById('clash-alert-msg').textContent = stCheck;
+    document.getElementById('clash-alert-box').classList.remove('hidden');
+    return;
+  }
+  if (fields.confirmation_status === 'Cancelled') {
+    fields.cancel_reason = document.getElementById('ses-cancel-reason').value.trim();
+    const note = `Cancelled: ${fields.cancel_reason}`;
+    if (!fields.remarks.includes(note)) fields.remarks = [fields.remarks.trim(), note].filter(Boolean).join(' | ');
+  }
   // "Only for" a clubbed batch (shown when other batches are clubbed into this one).
   if (!document.getElementById('ses-onlyfor-wrap').classList.contains('hidden')) fields.only_for_batch = document.getElementById('ses-onlyfor').value || null;
 
@@ -1320,7 +1343,24 @@ async function toggleSessionCompleted(sessionId, done, el) {
 }
 
 async function updateSessionStatus(sessionId, newStatus) {
-  const { data, error } = await db.from('live_sessions').update({ confirmation_status: newStatus }).eq('id', sessionId).select('id');
+  const s = batchSessionsCache.find(x => x.id === sessionId);
+  // Moving a session needs its new date / time: open the edit form instead.
+  if (MOVED_STATUSES.includes(newStatus) && s && statusLabel(s.confirmation_status) !== newStatus) {
+    startEditSession(sessionId);
+    const hint = document.getElementById('ses-status-hint');
+    if (hint) { hint.textContent = `To mark it ${newStatus}, change the date or start time to the new ${newStatus === 'Postponed' ? 'later' : 'earlier'} slot; the status is set for you.`; hint.className = 'text-[11px] text-amber-800 font-semibold mt-1'; }
+    renderSessionRows(effectiveBatchSessions(activeBatch, [...batchSessionsCache, ...wsMainSessions], { keepOnlyFor: true }));
+    return;
+  }
+  const patch = { confirmation_status: newStatus };
+  if (newStatus === 'Cancelled') {
+    const reason = (window.prompt(`Reason for cancelling ${s ? s.session_no + ' (' + fmtDMY(s.session_date) + ')' : 'this session'}:`) || '').trim();
+    if (!reason) { openBatchWorkspace(activeBatch.id); return; }
+    patch.cancel_reason = reason;
+    const note = `Cancelled: ${reason}`;
+    patch.remarks = [String((s && s.remarks) || '').trim(), note].filter(Boolean).join(' | ');
+  }
+  const { data, error } = await db.from('live_sessions').update(patch).eq('id', sessionId).select('id');
   if (error || !(data || []).length) alert(error ? 'Could not change the status: ' + sessionWriteError(error) : NO_SESSION_RIGHTS);
   openBatchWorkspace(activeBatch.id);
 }
@@ -1334,3 +1374,54 @@ function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
 // Manage Users lives in users-admin.js (User Management, Roles & Permissions, Access Audit Log).
 
+
+
+// ---------- Confirmation Status rules in the session form ----------
+// Postponed only when the start moves later, Preponed only when it moves earlier (changing the slot sets it for you);
+// Cancelled needs a reason. New sessions can't start as Postponed / Preponed.
+let sesOrig = null;   // the session being edited, as saved: { start (UTC minutes), status, date, time, tz }
+function sesNewStart() {
+  const d = document.getElementById('ses-date').value, t = document.getElementById('ses-start').value, tz = document.getElementById('ses-tz').value || 'IST';
+  return d && t ? sessionUtcRange(d, t, t, tz)[0] : null;
+}
+function sesMoveDir() {
+  if (!sesOrig) return 0;
+  const n = sesNewStart();
+  return n === null || n === sesOrig.start ? 0 : n > sesOrig.start ? 1 : -1;
+}
+function sesStatusProblem() {
+  const st = document.getElementById('ses-status').value, dir = sesMoveDir();
+  const changing = !sesOrig || st !== sesOrig.status;
+  if (changing && st === 'Postponed' && dir !== 1) return sesOrig ? 'Postponed needs a new, later date or start time. Change the date or time to the new slot first.' : 'A new session can\'t be Postponed. Add it as TBC or Confirmed.';
+  if (changing && st === 'Preponed' && dir !== -1) return sesOrig ? 'Preponed needs a new, earlier date or start time. Change the date or time to the new slot first.' : 'A new session can\'t be Preponed. Add it as TBC or Confirmed.';
+  if (st === 'Cancelled' && !document.getElementById('ses-cancel-reason').value.trim()) return 'Please give a reason for cancelling this session.';
+  return '';
+}
+function sesStatusSync(fromSlot) {
+  const sel = document.getElementById('ses-status'), hint = document.getElementById('ses-status-hint');
+  if (!sel) return;
+  const dir = sesMoveDir();
+  // Changing the slot picks Postponed / Preponed; moving it back restores the saved status.
+  if (fromSlot && sesOrig && sel.value !== 'Cancelled') {
+    if (dir === 1) sel.value = 'Postponed';
+    else if (dir === -1) sel.value = 'Preponed';
+    else if (MOVED_STATUSES.includes(sel.value) && sel.value !== sesOrig.status) sel.value = sesOrig.status;
+  }
+  [...sel.options].forEach(o => {
+    const keep = sesOrig && o.value === sesOrig.status;
+    o.disabled = !keep && ((o.value === 'Postponed' && dir !== 1) || (o.value === 'Preponed' && dir !== -1));
+  });
+  document.getElementById('ses-cancel-wrap').classList.toggle('hidden', sel.value !== 'Cancelled');
+  if (hint) {
+    hint.className = 'text-[11px] text-slate-500 mt-1';
+    hint.textContent = !sesOrig ? 'Postponed / Preponed: add the session first, then edit its date or time.'
+      : dir === 1 ? `Moved later than ${fmtDMY(sesOrig.date)} ${sesOrig.time} ${sesOrig.tz} → Postponed. Mark Confirmed when the mentor agrees the new slot.`
+      : dir === -1 ? `Moved earlier than ${fmtDMY(sesOrig.date)} ${sesOrig.time} ${sesOrig.tz} → Preponed. Mark Confirmed when the mentor agrees the new slot.`
+      : 'To postpone or prepone, change the date or start time to the new slot.';
+  }
+}
+document.addEventListener('change', e => {
+  const id = e.target && e.target.id;
+  if (id === 'ses-date' || id === 'ses-start' || id === 'ses-tz') sesStatusSync(true);
+  else if (id === 'ses-status') sesStatusSync(false);
+});

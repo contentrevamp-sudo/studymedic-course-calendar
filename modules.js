@@ -142,7 +142,7 @@ function calendarItemsByDate() {
 
 function sessionColour(s) {
   if (s.confirmation_status === 'Cancelled') return 'bg-slate-100 text-slate-500 line-through';
-  if (s.confirmation_status === 'Postponed') return 'bg-orange-50 text-orange-800 italic';
+  if (s.confirmation_status === 'Postponed') return 'bg-orange-50 text-orange-800';
   if (s.is_tbc || isTbcStatus(s.confirmation_status)) return 'bg-amber-50 text-amber-800';
   if (s.confirmation_status === 'Preponed') return 'bg-teal-50 text-teal-800';
   if (s.confirmation_status === 'Confirmed') return 'bg-emerald-50 text-emerald-800';
@@ -240,7 +240,7 @@ function renderCalendar() {
         <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800">Confirmed</span>
         <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800">TBC</span>
         <span class="px-2 py-0.5 rounded bg-teal-50 text-teal-800">Preponed</span>
-        <span class="px-2 py-0.5 rounded bg-orange-50 text-orange-800 italic">Postponed</span>
+        <span class="px-2 py-0.5 rounded bg-orange-50 text-orange-800">Postponed</span>
         <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 line-through">Cancelled</span>
         <span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800">📌 Key date</span>
         <span>Times are IST unless marked GMT / PST.</span>

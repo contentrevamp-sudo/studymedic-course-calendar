@@ -46,18 +46,17 @@ function ccTitle(b) {
 function ccMentorStatus(s) {
   if (s.confirmation_status === 'Cancelled') return '-';
   if (s.is_tbc || !(s.mentor_ids || []).length) return 'TBC';
-  if (s.confirmation_status === 'Postponed') return 'TBC';   // mentor must re-confirm for the new date
+  if (MOVED_STATUSES.includes(s.confirmation_status)) return 'TBC';   // mentor must re-confirm the new date
   if (isConfirmedStatus(s.confirmation_status)) return 'Confirmed';
   return 'TBC';
 }
 function ccSessionStatus(s) {
   if (s.confirmation_status === 'Cancelled') return 'Cancelled';
-  if (s.confirmation_status === 'Postponed') return 'Postponed';
   if (s.confirmation_status === 'Not done') return 'Cancelled';
   if (s.is_completed) return 'Completed';
   const end = sessionUtcRange(s.session_date, s.start_time, s.end_time, s.timezone)[1] * 60000;   // minutes → ms
   if (end <= Date.now()) return 'Completed';
-  if (s.confirmation_status === 'Preponed') return 'Preponed';
+  if (MOVED_STATUSES.includes(s.confirmation_status)) return s.confirmation_status;   // on its new date
   if (/Rescheduled from/i.test(s.remarks || '')) return 'Rescheduled';
   return 'Scheduled';
 }

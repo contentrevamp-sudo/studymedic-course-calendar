@@ -374,7 +374,7 @@ async function mpCheckUpcoming(ids, who) {
   if (!ids.length) { mState.upcoming = null; return; }
   const { data, error } = await db.from('live_sessions')
     .select('id, batch_id, session_date, start_time, end_time, timezone, session_no, session_name, confirmation_status, mentor_ids')
-    .overlaps('mentor_ids', ids).gte('session_date', localDateStr()).not('confirmation_status', 'in', '("Cancelled","Postponed")')
+    .overlaps('mentor_ids', ids).gte('session_date', localDateStr()).neq('confirmation_status', 'Cancelled')
     .order('session_date', { ascending: true });
   mState.upcoming = error ? null : (data || []);
   mState.upcomingFor = who;
