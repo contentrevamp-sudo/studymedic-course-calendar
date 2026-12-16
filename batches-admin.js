@@ -75,7 +75,7 @@ function openEditBatch(batchId) {
     month: b.intake_month || '', year: b.intake_year || '', tag: tag || '', name: b.batch_name || '',
     start: b.start_date || '', end: b.end_date || '', status: b.course_status || 'Upcoming',
     coordinator: b.coordinator_id || '', teamLead: b.team_lead_id || '',
-    clubParent: b.club_parent_id || '', clubJoin: b.club_join_date || ''
+    clubParent: b.club_parent_id || '', clubJoin: b.club_join_date || '', clubJoinSession: b.club_join_session_id || ''
   };
   renderEditBatch();
   document.getElementById('modal-batch-edit').classList.remove('hidden');
@@ -122,17 +122,29 @@ function beClubSection(f, o, sel, lbl) {
   const mains = allBatchesCache.filter(x => x.id !== o.id && !x.club_parent_id)
     .sort((a, b) => (a.course_name === f.course ? 0 : 1) - (b.course_name === f.course ? 0 : 1) || order[batchStage(a)] - order[batchStage(b)] || String(a.batch_code).localeCompare(String(b.batch_code)));
   const join = f.clubJoin || f.start || '';
+  // The main batch's shared sessions (not those reserved for another clubbed batch), in time order.
+  const mainSes = f.clubParent ? allSessionsCache.filter(s => s.batch_id === f.clubParent && (!s.only_for_batch || s.only_for_batch === o.id))
+    .sort((a, b) => sesStartMin(a) - sesStartMin(b)) : [];
+  if (f.clubJoinSession && !mainSes.some(s => s.id === f.clubJoinSession)) f.clubJoinSession = '';
+  const preview = f.clubParent ? effectiveBatchSessions({ ...o, club_parent_id: f.clubParent, club_join_session_id: f.clubJoinSession || null, club_join_date: f.clubJoinSession ? null : join, start_date: f.start }) : [];
+  const sharedN = preview.filter(s => s._shared && !s._forUs).length, onlyN = preview.filter(s => s._forUs).length;
+  const firstNo = (preview.find(s => s._shared && !s._forUs && s._no) || {})._no;
+  const js = mainSes.find(s => s.id === f.clubJoinSession);
   return `<div class="bg-violet-50 border border-violet-200 rounded-lg p-3 space-y-2">
     <p class="text-xs font-bold text-violet-900">🔗 Clubbed batch (optional)</p>
-    <p class="text-[11px] text-violet-900/80">Use this when this batch joins a longer batch part-way (e.g. the 4-month intake joins the 6-month batch). It then follows the main batch's sessions from the join date. The sessions are stored once, so mentors aren't double-booked, and this batch's own numbering starts at Session 1.</p>
+    <p class="text-[11px] text-violet-900/80">Use this when this batch joins a longer batch part-way (e.g. the 6-week intake joins the Long Term batch). Choose the main batch's session where this batch joins: from that session on, the timetable is shared and this batch counts it as its Session 1. A session in the main timetable that only this batch attends (e.g. its intro) is marked "Only for" this batch in the main batch's session form.</p>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <label class="${lbl}">Clubbed with (main batch)<select id="be-club" onchange="beSet('clubParent', this.value)" class="${sel}">
+      <label class="${lbl}">Clubbed with (main batch)<select id="be-club" onchange="beSet('clubParent', this.value); beState.f.clubJoinSession = ''" class="${sel}">
         <option value="">— Not clubbed —</option>
         ${mains.map(m => `<option value="${esc(m.id)}" ${m.id === f.clubParent ? 'selected' : ''}>${esc(m.batch_code || '')} · ${esc(m.batch_name)}</option>`).join('')}</select></label>
-      ${f.clubParent ? `<label class="${lbl}">Joins from<input id="be-club-join" type="date" value="${esc(join)}" onchange="beSet('clubJoin', this.value)" class="${sel}"></label>` : ''}
+      ${f.clubParent ? `<label class="${lbl}">Joins at session<select id="be-club-session" onchange="beSet('clubJoinSession', this.value)" class="${sel}">
+          <option value="">— Use a join date instead —</option>
+          ${mainSes.map(s => `<option value="${esc(s.id)}" ${s.id === f.clubJoinSession ? 'selected' : ''}>${esc(s.session_no || '')} · ${esc(fmtDMY(s.session_date))} · ${esc(String(s.session_name || '').slice(0, 40))}</option>`).join('')}</select></label>` : ''}
+      ${f.clubParent && !f.clubJoinSession ? `<label class="${lbl}">Joins from (date)<input id="be-club-join" type="date" value="${esc(join)}" onchange="beSet('clubJoin', this.value)" class="${sel}"></label>` : ''}
     </div>
-    ${f.clubParent ? (() => { const n = allSessionsCache.filter(s => s.batch_id === f.clubParent && (!join || s.session_date >= join)).length;
-      return `<p class="text-[11px] text-violet-900">This batch will follow <b>${n}</b> session${n === 1 ? '' : 's'} of the main batch from ${esc(fmtDMY(join) || 'its start')}.</p>`; })() : ''}
+    ${f.clubParent ? `<p class="text-[11px] text-violet-900">This batch will follow <b>${sharedN}</b> shared session${sharedN === 1 ? '' : 's'} of the main batch from
+      ${js ? `<b>${esc(js.session_no)}</b> (${esc(fmtDMY(js.session_date))})${firstNo ? `, which becomes its <b>${esc(firstNo)}</b>` : ''}. If that session is rescheduled, the join point moves with it` : esc(fmtDMY(join) || 'its start')}.
+      ${onlyN ? ` Plus <b>${onlyN}</b> session${onlyN === 1 ? '' : 's'} marked only for this batch.` : ''}</p>` : ''}
   </div>`;
 }
 
@@ -321,7 +333,9 @@ async function saveEditBatch() {
   put('end_date', f.end, o.end_date);
   put('course_status', f.status, o.course_status);
   put('club_parent_id', f.clubParent, o.club_parent_id);
-  put('club_join_date', f.clubParent ? (f.clubJoin || f.start) : '', o.club_join_date);
+  put('club_join_session_id', f.clubParent ? f.clubJoinSession : '', o.club_join_session_id);
+  const jsDate = f.clubJoinSession ? (allSessionsCache.find(s => s.id === f.clubJoinSession) || {}).session_date : '';
+  put('club_join_date', f.clubParent ? (jsDate || f.clubJoin || f.start) : '', o.club_join_date);
   if (canReassignBatchOwners()) {
     put('coordinator_id', f.coordinator, o.coordinator_id);
     put('team_lead_id', f.teamLead, o.team_lead_id);

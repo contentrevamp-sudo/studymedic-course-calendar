@@ -728,3 +728,5 @@ body.theme-prime .td-nav { color: var(--pv-text-3); }
 body.theme-prime .td-nav.is-on, body.theme-prime .td-nav:hover, body.theme-prime .td-row:hover, body.theme-prime .td-row.is-sel { background: var(--pv-surface-3); }
 body.theme-prime .td-add { border-color: var(--pv-border-strong); }
 body.theme-prime .td-row { border-color: var(--pv-border); }
+.club-tag.is-only { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+.club-also { font-size: 11px; font-weight: 600; color: #6d28d9; margin-top: 2px; white-space: normal; }

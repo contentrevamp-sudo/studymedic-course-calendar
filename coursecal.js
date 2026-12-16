@@ -95,7 +95,7 @@ function ccBuild(batchId) {
     meta: { batchId: b.batch_code || '-', total, stdTime, start: ccD(b.start_date), end: ccD(b.end_date), exam: exam ? ccD(exam.event_date) : '-',
             director: directors.join(', ') || '-', coordinator: staff(b.coordinator_id), teamLead: staff(b.team_lead_id) },
     timingNote: (zones.size === 1 ? `All timings are in ${[...zones][0]}.` : 'Timings are shown in each session\'s time zone.') +
-      (clubParentOf(b) ? ` Clubbed with ${clubParentOf(b).batch_code || clubParentOf(b).batch_name} from ${ccD(clubJoinDate(b))}.` : ''),
+      (clubParentOf(b) ? ` Clubbed with ${clubParentOf(b).batch_code || clubParentOf(b).batch_name} from ${(js => js ? `${js.session_no} (${ccD(js.session_date)})` : ccD(clubJoinDate(b)))(clubJoinSession(b, allSessionsCache))}.` : ''),
     fileBase: `Course-Calendar_${(b.batch_code || 'batch')}_${ccTitle(b).replace(/[^A-Za-z0-9]+/g, '-')}`.replace(/-+$/, '')
   };
 }

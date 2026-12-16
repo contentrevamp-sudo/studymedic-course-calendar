@@ -118,28 +118,47 @@ const clubParentOf = b => (b && b.club_parent_id ? allBatchesCache.find(x => x.i
 const clubChildrenOf = b => (b ? allBatchesCache.filter(x => x.club_parent_id === b.id) : []);
 const clubJoinDate = b => (b && (b.club_join_date || b.start_date)) || '';
 const sesStartMin = s => sessionUtcRange(s.session_date, s.start_time, s.end_time, s.timezone)[0];
-// Own sessions + the main batch's sessions from the join date, in time order.
+// The main-batch session a clubbed batch joins at (batches.club_join_session_id), if one was chosen.
+function clubJoinSession(b, pool) {
+  if (!b || !b.club_join_session_id) return null;
+  return (pool || []).find(s => s.id === b.club_join_session_id) || allSessionsCache.find(s => s.id === b.club_join_session_id) || null;
+}
+// "from Session 30 (21-Nov-2026)" / "from 21-Nov-2026"
+function clubJoinLabel(b) {
+  const js = clubJoinSession(b, typeof wsMainSessions !== 'undefined' ? wsMainSessions : []);
+  return js ? `${js.session_no} (${fmtDMY(js.session_date)})` : fmtDMY(clubJoinDate(b));
+}
+const onlyForBatch = s => (s && s.only_for_batch ? allBatchesCache.find(x => x.id === s.only_for_batch) || { id: s.only_for_batch, batch_code: 'another batch' } : null);
+// Own sessions + the main batch's sessions from the join point, in time order.
 // Each item is a copy with _shared (true for main-batch sessions) and _no (the
 // session number to show for THIS batch).
-function effectiveBatchSessions(b, pool) {
+// A main-batch session marked "only for" a clubbed batch (live_sessions.only_for_batch, e.g. the joining
+// batch's intro) belongs to that batch only: it is left out of the main batch (unless opts.keepOnlyFor,
+// used by the main batch's own session table) and included for that batch even before its join point.
+function effectiveBatchSessions(b, pool, opts = {}) {
   pool = pool || allSessionsCache;
   if (!b) return [];
-  const own = pool.filter(s => s.batch_id === b.id).map(s => ({ ...s, _shared: false }));
+  const own = pool.filter(s => s.batch_id === b.id && (opts.keepOnlyFor || !s.only_for_batch)).map(s => ({ ...s, _shared: false, _onlyFor: onlyForBatch(s) }));
   const p = clubParentOf(b);
+  const js = clubJoinSession(b, pool);
   const from = clubJoinDate(b);
-  const shared = p ? pool.filter(s => s.batch_id === p.id && (!from || s.session_date >= from)).map(s => ({ ...s, _shared: true, _main: p })) : [];
+  const fromMin = js ? sesStartMin(js) : null;
+  const joins = s => s.only_for_batch === b.id || (!s.only_for_batch && (fromMin !== null ? sesStartMin(s) >= fromMin : (!from || s.session_date >= from)));
+  const shared = p ? pool.filter(s => s.batch_id === p.id && joins(s)).map(s => ({ ...s, _shared: true, _main: p, _forUs: s.only_for_batch === b.id })) : [];
   const list = [...own, ...shared].sort((x, y) => sesStartMin(x) - sesStartMin(y));
   if (!p) { list.forEach(s => { s._no = s.session_no; }); return list; }
   let n = 0;
   list.forEach(s => {
-    if (/^\s*session\s*\d+\s*$/i.test(s.session_no || '')) { n++; s._no = `Session ${n}`; } else s._no = s.session_no;
+    // Sessions reserved for this batch in the main timetable (e.g. its intro) keep their label and aren't counted,
+    // so the join session is this batch's Session 1.
+    if (!s._forUs && /^\s*session\s*\d+\s*$/i.test(s.session_no || '')) { n++; s._no = `Session ${n}`; } else s._no = s.session_no;
   });
   return list;
 }
 // One-line note for lists: "🔗 Clubbed with SM-B-1011 from 05-Jan-2027" / "🔗 2 batches clubbed in".
 function clubNote(b) {
   const p = clubParentOf(b);
-  if (p) return `🔗 Clubbed with ${p.batch_code || p.batch_name} from ${fmtDMY(clubJoinDate(b))}`;
+  if (p) return `🔗 Clubbed with ${p.batch_code || p.batch_name} from ${clubJoinLabel(b)}`;
   const kids = clubChildrenOf(b);
   return kids.length ? `🔗 Main batch for ${kids.map(k => k.batch_code || k.batch_name).join(', ')}` : '';
 }
@@ -600,7 +619,7 @@ function renderBatchesTable() {
     return;
   }
   bTbody.innerHTML = rows.map(b => {
-    const bSes = allSessionsCache.filter(s => s.batch_id === b.id && !isOffSession(s));
+    const bSes = effectiveBatchSessions(b).filter(s => !isOffSession(s));
     const conf = bSes.filter(s => s.confirmation_status === 'Confirmed').length;
     const pend = bSes.filter(s => s.is_tbc || s.confirmation_status === 'To be confirmed' || s.confirmation_status === 'Pending').length;
     const dropped = batchStage(b) === 'Dropped';
@@ -877,12 +896,12 @@ async function openBatchWorkspace(batchId) {
   let mainSessions = [];
   const mainB = clubParentOf(activeBatch);
   if (mainB) {
-    const q = db.from('live_sessions').select('*').eq('batch_id', mainB.id);
-    const { data: ms } = await (clubJoinDate(activeBatch) ? q.gte('session_date', clubJoinDate(activeBatch)) : q);
+    // All of them: sessions "only for" this batch (e.g. its intro) can come before the join point.
+    const { data: ms } = await db.from('live_sessions').select('*').eq('batch_id', mainB.id);
     mainSessions = ms || [];
   }
   wsMainSessions = mainSessions;
-  const shown = effectiveBatchSessions(activeBatch, [...sessions, ...mainSessions]);
+  const shown = effectiveBatchSessions(activeBatch, [...sessions, ...mainSessions], { keepOnlyFor: true });
 
   document.getElementById('ws-batch-code').textContent = activeBatch.batch_code || 'BATCH';
   document.getElementById('ws-stage').innerHTML = batchStageBadge(activeBatch);
@@ -896,7 +915,8 @@ async function openBatchWorkspace(batchId) {
   document.getElementById('ws-tl-id').textContent = activeBatch.team_lead_id || 'Not mapped';
   document.getElementById('ws-total-sessions').textContent = shown.length;
   const regular = shown.filter(s => /^\s*session\s*\d+\s*$/i.test(s._no || '')).length;
-  document.getElementById('ses-no').value = `Session ${(mainB ? regular : sessions.length) + 1}`;
+  document.getElementById('ses-no').value = `Session ${(mainB ? regular : sessions.filter(s => !s.only_for_batch).length) + 1}`;
+  sesOnlyForSetup();
   renderClubBanner();
 
   refreshWorkspaceMentors();
@@ -985,7 +1005,7 @@ function setSessionFormMode(session) {
     cancel.classList.add('hidden');
     card.classList.remove('ring-2', 'ring-amber-400');
   }
-  renderSessionRows(effectiveBatchSessions(activeBatch, [...batchSessionsCache, ...wsMainSessions]));
+  renderSessionRows(effectiveBatchSessions(activeBatch, [...batchSessionsCache, ...wsMainSessions], { keepOnlyFor: true }));
 }
 
 // Sessions can be added/changed by whoever can edit the batch (database rule 010).
@@ -1007,6 +1027,7 @@ function startEditSession(id) {
   document.getElementById('ses-name').value = s.session_name || '';
   document.getElementById('ses-status').value = s.confirmation_status;
   document.getElementById('ses-remarks').value = s.remarks || '';
+  const of = document.getElementById('ses-onlyfor'); if (of) of.value = s.only_for_batch || '';
   document.getElementById('ses-tbc').checked = !!s.is_tbc;
   selectedMentorIds = s.is_tbc ? [] : [...(s.mentor_ids || [])];
   toggleTbcState();
@@ -1021,7 +1042,8 @@ function cancelEditSession() {
   document.getElementById('ses-remarks').value = '';
   document.getElementById('ses-tbc').checked = false;
   document.getElementById('ses-status').value = 'To be confirmed';
-  document.getElementById('ses-no').value = `Session ${batchSessionsCache.length + 1}`;
+  document.getElementById('ses-no').value = `Session ${batchSessionsCache.filter(s => !s.only_for_batch).length + 1}`;
+  const of = document.getElementById('ses-onlyfor'); if (of) of.value = '';
   document.getElementById('clash-alert-box').classList.add('hidden');
   toggleTbcState();
   setSessionFormMode(null);
@@ -1102,6 +1124,8 @@ document.getElementById('add-session-form').addEventListener('submit', async (e)
     confirmation_status: document.getElementById('ses-status').value,
     remarks: document.getElementById('ses-remarks').value
   };
+  // "Only for" a clubbed batch (shown when other batches are clubbed into this one).
+  if (!document.getElementById('ses-onlyfor-wrap').classList.contains('hidden')) fields.only_for_batch = document.getElementById('ses-onlyfor').value || null;
 
   let error;
   let message;
@@ -1153,7 +1177,8 @@ function renderClubBanner() {
   if (!box) return;
   const p = clubParentOf(activeBatch), kids = clubChildrenOf(activeBatch);
   if (p) {
-    box.innerHTML = `🔗 <b>Clubbed with ${esc(p.batch_code || '')}</b> (${esc(p.batch_name)}) from <b>${esc(fmtDMY(clubJoinDate(activeBatch)))}</b>.
+    box.innerHTML = `🔗 <b>Clubbed with ${esc(p.batch_code || '')}</b> (${esc(p.batch_name)}) from <b>${esc(clubJoinLabel(activeBatch))}</b>.
+      Sessions tagged <span class="club-tag is-only">Only for this batch</span> sit in the main timetable but only this intake attends them (e.g. its intro).
       Sessions marked <span class="club-tag">Shared</span> come from that main batch and are booked only once, so there are no mentor clashes. Change them in the main batch.
       Sessions you add here belong to this batch only. Session numbers below start from Session 1 for this intake.
       <button type="button" onclick="openBatchWorkspace('${esc(p.id)}')" class="ml-1 font-semibold underline">Open main batch →</button>`;
@@ -1173,6 +1198,14 @@ function renderSessionRows(sessions) {
     return;
   }
   const clubbed = !!clubParentOf(activeBatch);
+  // Main batch: what each shared session is called in the batches clubbed into it ("= Session 1 for SM-B-1116").
+  const alsoFor = {};
+  if (!clubbed) {
+    const pool = [...batchSessionsCache, ...allSessionsCache.filter(x => !batchSessionsCache.some(y => y.id === x.id))];
+    clubChildrenOf(activeBatch).forEach(k => effectiveBatchSessions(k, pool).forEach(x => {
+      if (x._shared && !x._forUs) (alsoFor[x.id] = alsoFor[x.id] || []).push(`${x._no} for ${k.batch_code || k.batch_name}`);
+    }));
+  }
   tbody.innerHTML = sessions.map((s, idx) => {
     const shared = !!s._shared;
     let mNames = 'Unassigned';
@@ -1186,7 +1219,9 @@ function renderSessionRows(sessions) {
         <td class="py-3 px-4 whitespace-nowrap">${esc(fmtDMY(s.session_date))}</td>
         <td class="py-3 px-4">${esc(s.session_month)}</td>
         <td class="py-3 px-4 whitespace-nowrap font-mono text-xs">${esc(s.start_time.slice(0,5))} - ${esc(s.end_time.slice(0,5))} ${esc(s.timezone)}</td>
-        <td class="py-3 px-4 font-medium whitespace-nowrap">${esc(s._no ?? s.session_no)}${shared ? ` <span class="club-tag" title="From main batch ${esc(s._main.batch_code || '')} (${esc(s.session_no)} there)">Shared</span>` : ''}</td>
+        <td class="py-3 px-4 font-medium whitespace-nowrap">${esc(s._no ?? s.session_no)}${shared && s._forUs ? ` <span class="club-tag is-only" title="In ${esc(s._main.batch_code || '')}'s timetable, only for this batch">Only for this batch</span>`
+          : shared ? ` <span class="club-tag" title="From main batch ${esc(s._main.batch_code || '')} (${esc(s.session_no)} there)">Shared</span>` : ''}${s._onlyFor ? ` <span class="club-tag is-only" title="Not on this batch's calendar, numbering or progress">Only for ${esc(s._onlyFor.batch_code || '')}</span>` : ''}
+          ${alsoFor[s.id] ? `<div class="club-also">= ${alsoFor[s.id].map(esc).join(' · ')}</div>` : ''}</td>
         <td class="py-3 px-4">${esc(s.session_name)}</td>
         <td class="py-3 px-4 font-medium text-blue-950">${esc(mNames)}</td>
         <td class="py-3 px-4">
@@ -1207,6 +1242,16 @@ function renderSessionRows(sessions) {
         </td>
       </tr>`;
   }).join('');
+}
+
+// "Only for" field of the session form: shown in a main batch that has batches clubbed into it.
+function sesOnlyForSetup() {
+  const wrap = document.getElementById('ses-onlyfor-wrap'), sel = document.getElementById('ses-onlyfor');
+  if (!wrap || !sel) return;
+  const kids = clubParentOf(activeBatch) ? [] : clubChildrenOf(activeBatch);
+  wrap.classList.toggle('hidden', !kids.length);
+  sel.innerHTML = `<option value="">Everyone in this timetable (${esc(activeBatch.batch_code || 'this batch')}${kids.length ? ' + clubbed batches from their join point' : ''})</option>` +
+    kids.map(k => `<option value="${esc(k.id)}">Only for ${esc(k.batch_code || '')} · ${esc(k.batch_name)}</option>`).join('');
 }
 
 // "Completed" tick: anyone who can edit this batch's sessions, from the session date onwards.
