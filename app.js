@@ -1106,7 +1106,7 @@ document.getElementById('add-session-form').addEventListener('submit', async (e)
     // Look one day either side, because a different timezone can shift a session across midnight.
     const { data: nearby, error: nearErr } = await db
       .from('live_sessions')
-      .select('*, batches(course_name, stream_name, batch_name)')
+      .select('*, batches!live_sessions_batch_id_fkey(course_name, stream_name, batch_name)')
       .gte('session_date', addDays(session_date, -1))
       .lte('session_date', addDays(session_date, 1))
       .not('confirmation_status', 'in', '("Cancelled","Postponed")')
