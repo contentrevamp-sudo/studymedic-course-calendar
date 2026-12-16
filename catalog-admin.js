@@ -106,7 +106,7 @@ function renderCatalogManager() {
     <div class="flex items-start justify-between border-b pb-3 gap-3">
       <div>
         <h2 class="text-lg font-bold text-slate-900">Courses, streams &amp; durations</h2>
-        <p class="text-xs text-slate-500">The lists used on Create New Batch and Edit batch. ${manage ? 'Rename fixes a spelling everywhere it is used. Delete works only when no batch uses the entry.' : 'Only SuperAdmins and Team Leads can rename or delete entries.'}</p>
+        <p class="text-xs text-slate-500">The lists used on Create New Batch and Edit batch. The short codes in grey build new Batch IDs: SM-<b>MRCOG</b>-<b>P3</b>-2611-01. ${manage ? 'Rename fixes a spelling everywhere it is used. Delete works only when no batch uses the entry.' : 'Only SuperAdmins and Team Leads can rename or delete entries.'}</p>
       </div>
       <button type="button" onclick="closeCatalogManager()" class="text-slate-500 font-bold px-2">✕</button>
     </div>
@@ -127,12 +127,14 @@ function renderCatalogManager() {
           <div class="flex flex-wrap items-center gap-2 px-3 py-2 bg-slate-50 rounded-t-lg">
             <button type="button" onclick="catToggle(${attrJson(c)}, ${open ? 'false' : 'true'})" class="text-slate-500 w-5">${open ? '▾' : '▸'}</button>
             <span class="font-bold text-blue-900 text-sm">${esc(c)}</span>
+            ${catCodeChip(c, null)}
             <span class="text-[11px] text-slate-500">${streams.length} stream${streams.length === 1 ? '' : 's'}</span>
             ${catUsage('course', null, c)}
             <span class="flex-1"></span>
             ${catActions('course', null, c)}
           </div>
           ${catRenameForm('course', null, c) ? `<div class="px-3 pb-2">${catRenameForm('course', null, c)}</div>` : ''}
+          ${catCodeForm(c, null) ? `<div class="px-3 pb-2">${catCodeForm(c, null)}</div>` : ''}
           ${open ? `<div class="divide-y divide-slate-100">
             ${streams.map(s => {
               const mentors = mentorDoctors(mentorsUsing('stream', c, s));
@@ -141,6 +143,7 @@ function renderCatalogManager() {
               return `<div class="px-3 py-2 pl-10">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="text-sm text-slate-800">${esc(s)}</span>
+                  ${catCodeChip(c, s)}
                   ${catUsage('stream', c, s)}
                   <span class="flex-1"></span>
                   ${catActions('stream', c, s)}
@@ -150,6 +153,7 @@ function renderCatalogManager() {
                     ? `<button type="button" onclick="catUseSuggestion(${sq}, ${attrJson(n)})" class="underline font-semibold">${esc(n)}</button> (${k})`
                     : `<b>${esc(n)}</b> (${k})`).join(', ')}${manage ? ' — click to rename to that.' : ''}` : ''}</p>` : ''}
                 ${catRenameForm('stream', c, s)}
+                ${catCodeForm(c, s)}
               </div>`; }).join('')}
             <div class="px-3 py-2 pl-10">
               <button type="button" onclick="${startAdd('stream', c)}" class="text-xs font-semibold text-emerald-700 hover:underline">+ Add stream to ${esc(c)}</button>
@@ -298,5 +302,56 @@ async function catSaveAdd() {
   catState.msg = `Added "${label}".`;
   await loadCatalog();
   populateCourseDropdowns({});
+  renderCatalogManager();
+}
+
+
+// ---------- Batch ID short codes (SM-[COURSE]-[STREAM]-…) ----------
+function catCodeOf(course, stream) {
+  const c = (typeof CATALOG_CODES !== 'undefined' && CATALOG_CODES[course]) || { code: '', streams: {} };
+  return stream == null ? c.code : (c.streams[stream] || '');
+}
+function catCodeChip(course, stream) {
+  const code = catCodeOf(course, stream);
+  const tip = stream == null ? `Course code in Batch IDs (SM-${code || '…'}-…)` : `Stream code in Batch IDs (SM-${catCodeOf(course, null) || '…'}-${code || '…'}-YYMM-01)`;
+  const chip = `<span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-600">${esc(code || '—')}</span>`;
+  return canManageCatalog()
+    ? `<button type="button" title="${esc(tip)} — click to change" onclick="catStartCode(${attrJson(course)}, ${attrJson(stream)})" class="hover:opacity-75">${chip}</button>`
+    : `<span title="${esc(tip)}">${chip}</span>`;
+}
+function catStartCode(course, stream) {
+  catState.code = { course, stream, cc: catCodeOf(course, null), sc: stream == null ? '' : catCodeOf(course, stream) };
+  catState.err = ''; catState.msg = '';
+  renderCatalogManager();
+}
+function catCodeForm(course, stream) {
+  const e = catState.code;
+  if (!e || e.course !== course || e.stream !== stream) return '';
+  const inp = 'border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm bg-white font-mono uppercase';
+  const yymm = (() => { const d = new Date(); return String(d.getFullYear() % 100).padStart(2, '0') + String(d.getMonth() + 1).padStart(2, '0'); })();
+  return `<div class="mt-2 bg-slate-50 border border-slate-200 rounded-lg p-2 space-y-2">
+    <div class="flex flex-wrap gap-2 items-center text-xs">
+      <label class="font-semibold text-slate-700">Course code <input id="cat-cc" value="${esc(e.cc)}" maxlength="10" oninput="catState.code.cc = this.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); this.value = catState.code.cc; catCodeHint()" class="${inp} w-28"></label>
+      ${stream != null ? `<label class="font-semibold text-slate-700">Stream code <input id="cat-sc" value="${esc(e.sc)}" maxlength="8" oninput="catState.code.sc = this.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); this.value = catState.code.sc; catCodeHint()" class="${inp} w-24"></label>` : ''}
+      <button type="button" onclick="catSaveCode()" ${catState.busy ? 'disabled' : ''} class="px-3 py-1.5 bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold rounded-lg disabled:opacity-50">${catState.busy ? 'Saving…' : 'Save'}</button>
+      <button type="button" onclick="catState.code = null; renderCatalogManager()" class="px-3 py-1.5 border border-slate-300 bg-white text-xs font-semibold rounded-lg">Cancel</button>
+    </div>
+    <p class="text-[11px] text-slate-600">New batches will get IDs like <b id="cat-code-hint" class="font-mono">SM-${esc(e.cc || '…')}-${esc(stream != null ? (e.sc || '…') : 'P1')}-${yymm}-01</b>. ${stream == null ? 'The course code applies to all its streams. ' : ''}Existing Batch IDs don't change.</p>
+  </div>`;
+}
+function catCodeHint() {
+  const e = catState.code, h = document.getElementById('cat-code-hint');
+  if (e && h) h.textContent = h.textContent.replace(/^SM-[^-]*-[^-]*-/, `SM-${e.cc || '…'}-${e.stream != null ? (e.sc || '…') : 'P1'}-`);
+}
+async function catSaveCode() {
+  const e = catState.code;
+  if (!e) return;
+  catState.busy = true; renderCatalogManager();
+  const { error } = await db.rpc('catalog_set_codes', { p_course: e.course, p_stream: e.stream, p_course_code: e.cc, p_stream_code: e.stream == null ? null : e.sc });
+  catState.busy = false;
+  if (error) { catState.err = error.message; return renderCatalogManager(); }
+  catState.code = null;
+  catState.msg = `Batch ID codes saved for ${e.course}${e.stream != null ? ' / ' + e.stream : ''}.`;
+  await loadCatalog();
   renderCatalogManager();
 }

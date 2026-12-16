@@ -83,7 +83,7 @@ function srchBuildIndex() {
     items.push({
       type: 'batch', id: b.id, stage, title: `${b.batch_code || ''} · ${b.batch_name}`,
       sub: [`${b.course_name} / ${b.stream_name}`, stage, b.start_date ? `${srchNice(b.start_date)} – ${srchNice(b.end_date)}` : '', co && `Coord: ${co}`, tl && `TL: ${tl}`].filter(Boolean).join(' · '),
-      hay: srchNorm([b.batch_code, b.batch_name, b.course_name, b.stream_name, b.duration, b.intake_month, b.intake_year, stage,
+      hay: srchNorm([b.batch_code, b.legacy_code, b.batch_name, b.course_name, b.stream_name, b.duration, b.intake_month, b.intake_year, stage,
         b.coordinator_id, b.team_lead_id, co, tl].join(' ')),
       key: srchNorm(b.batch_code), run: () => openBatchWorkspace(b.id)
     });
@@ -208,7 +208,7 @@ function srchDraw() {
     if (list.length > shown.length) html += `<button type="button" class="srch-more" onclick="srchExpand('${type}')">Show all ${list.length} ${label.toLowerCase()}</button>`;
     html += '</div>';
   });
-  box.innerHTML = html || `<div class="srch-empty"><p class="font-semibold">No matches for “${esc(srch.q)}”</p><p>Check the spelling, or try fewer words, a Batch ID (SM-B-1007), a mentor code (MNT-007) or a date like 12 dec.</p></div>`;
+  box.innerHTML = html || `<div class="srch-empty"><p class="font-semibold">No matches for “${esc(srch.q)}”</p><p>Check the spelling, or try fewer words, a Batch ID (SM-MRCOG-P2-2701-01), a mentor code (MNT-007) or a date like 12 dec.</p></div>`;
   srch.sel = Math.min(srch.sel, Math.max(0, srch.flat.length - 1));
   srchMark();
   srchCount(total);

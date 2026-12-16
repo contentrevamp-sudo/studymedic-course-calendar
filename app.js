@@ -13,6 +13,8 @@ const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_BpOygLJRU4lgYAct2F0YLQ_WBmiPITO
 
 // Course/stream and duration lists come from the database (course_streams, batch_durations).
 let COURSE_STREAMS_MAP = {};
+// Batch ID short codes from the list: CATALOG_CODES[course] = { code: 'MRCOG', streams: { 'PART-3': 'P3' } }.
+let CATALOG_CODES = {};
 let DURATIONS = [];
 const ADD_NEW = '__add_new__';
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -293,13 +295,20 @@ function onBatchDurationChange() {
 // ==================== EDITABLE COURSE / STREAM / DURATION LISTS ====================
 async function loadCatalog() {
   const [cRes, dRes] = await Promise.all([
-    db.from('course_streams').select('course, stream').order('sort_order').order('created_at'),
+    db.from('course_streams').select('course, stream, course_code, stream_code').order('sort_order').order('created_at'),
     db.from('batch_durations').select('label').order('sort_order').order('created_at')
   ]);
   if (!cRes.error && cRes.data) {
     const map = {};
-    cRes.data.forEach(r => { (map[r.course] = map[r.course] || []).push(r.stream); });
+    const codes = {};
+    cRes.data.forEach(r => {
+      (map[r.course] = map[r.course] || []).push(r.stream);
+      const c = codes[r.course] = codes[r.course] || { code: r.course_code || '', streams: {} };
+      if (!c.code && r.course_code) c.code = r.course_code;
+      c.streams[r.stream] = r.stream_code || '';
+    });
     COURSE_STREAMS_MAP = map;
+    CATALOG_CODES = codes;
   }
   if (!dRes.error && dRes.data) {
     DURATIONS = dRes.data.map(r => r.label);
@@ -818,7 +827,26 @@ function updateBatchPreview() {
   ].filter(Boolean);
   document.getElementById('batch-name-preview').textContent =
     document.getElementById('nb-course').value ? parts.join('_') : '—';
+  nbCodePreview();
 }
+
+// Batch ID preview on Create New Batch: SM-[COURSE]-[STREAM]-[YYMM]-[SEQ], worked out by the database.
+let nbCodeTimer = null, nbCodeAsk = 0;
+function nbCodePreview() {
+  const box = document.getElementById('nb-code-preview');
+  if (!box) return;
+  const v = id => (document.getElementById(id) || {}).value || '';
+  const course = v('nb-course'), stream = v('nb-stream');
+  if (!course || !stream || stream === ADD_NEW || course === ADD_NEW) { box.textContent = 'Choose course & stream'; return; }
+  clearTimeout(nbCodeTimer);
+  nbCodeTimer = setTimeout(async () => {
+    const ask = ++nbCodeAsk;
+    const { data, error } = await db.rpc('next_batch_code', { p_course: course, p_stream: stream, p_month: v('nb-month') || null, p_year: v('nb-year') || null, p_start: v('nb-start') || null });
+    if (ask !== nbCodeAsk) return;
+    box.textContent = error || !data ? 'Set when saved' : data;
+  }, 250);
+}
+document.addEventListener('change', e => { if (e.target && e.target.id === 'nb-start') nbCodePreview(); });
 
 document.getElementById('new-batch-form').addEventListener('submit', async (e) => {
   e.preventDefault();

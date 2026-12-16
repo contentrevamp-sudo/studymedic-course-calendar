@@ -3,7 +3,7 @@
 // Who can edit (the database enforces the same rule):
 //   SuperAdmin / Team Lead → any batch, including its coordinator and team lead
 //   Coordinator            → batches they created or in their assigned courses (not coordinator / team lead)
-// The Batch ID (SM-B-…) never changes, so sessions, key dates and history stay attached.
+// The Batch ID (SM-[COURSE]-[STREAM]-[YYMM]-[SEQ]) is set when the batch is created and stays fixed (a Super Admin can regenerate it), so sessions, key dates and history stay attached.
 
 const BATCH_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const BATCH_STATUSES = ['Upcoming', 'In-Progress', 'Completed', 'Dropped'];
@@ -77,6 +77,8 @@ function openEditBatch(batchId) {
     coordinator: b.coordinator_id || '', teamLead: b.team_lead_id || '',
     clubParent: b.club_parent_id || '', clubJoin: b.club_join_date || '', clubJoinSession: b.club_join_session_id || ''
   };
+  beState.codeNext = null;
+  beCheckCode(b);
   renderEditBatch();
   document.getElementById('modal-batch-edit').classList.remove('hidden');
 }
@@ -171,7 +173,10 @@ function renderEditBatch() {
     <div class="flex items-start justify-between border-b pb-3 gap-3">
       <div>
         <h2 class="text-lg font-bold text-slate-900">Edit batch <span class="font-mono text-sm text-blue-900">${esc(o.batch_code || '')}</span></h2>
-        <p class="text-xs text-slate-500">The Batch ID stays the same, so sessions, key dates and history stay with the batch.</p>
+        <p class="text-xs text-slate-500">The Batch ID stays the same when you edit, so sessions, key dates and history stay with the batch.${o.legacy_code ? ` Old ID: <span class="font-mono">${esc(o.legacy_code)}</span>.` : ''}</p>
+        ${beState.codeNext && typeof isSuperAdmin === 'function' && isSuperAdmin() ? `<div class="mt-2 text-[11px] bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-2.5 py-1.5">
+          The saved course, stream or exam month no longer match this ID. For the saved details it would be <b class="font-mono">${esc(beState.codeNext)}</b>.
+          <button type="button" onclick="beRegenerateCode()" class="ml-1 underline font-semibold">Change Batch ID</button></div>` : ''}
       </div>
       <button type="button" onclick="closeEditBatch()" class="text-slate-500 font-bold px-2">✕</button>
     </div>
@@ -399,4 +404,31 @@ function showBatchSavedNote(text) {
     clearTimeout(showBatchSavedNote.t);
     showBatchSavedNote.t = setTimeout(() => t.classList.add('hidden'), 5000);
   }
+}
+
+
+// Super Admin only: does the saved batch's ID still match its course / stream / exam month? If not, offer a new one.
+async function beCheckCode(b) {
+  if (typeof isSuperAdmin !== 'function' || !isSuperAdmin() || !b) return;
+  const { data } = await db.rpc('next_batch_code', { p_course: b.course_name, p_stream: b.stream_name, p_month: b.intake_month || null, p_year: b.intake_year || null, p_start: b.start_date || null, p_exclude: b.id });
+  if (!data || beState.id !== b.id) return;
+  const prefix = data.replace(/-\d+$/, '');
+  if (String(b.batch_code || '').startsWith(prefix + '-')) return;
+  beState.codeNext = data;
+  renderEditBatch();
+}
+
+async function beRegenerateCode() {
+  const o = beState.orig;
+  if (!o || !confirm(`Change the Batch ID of ${o.batch_code} to ${beState.codeNext}?\n\nSessions, key dates and history stay with the batch. Calendars already sent out will show the old ID, and the old ID can still be searched.`)) return;
+  const { data, error } = await db.rpc('admin_regenerate_batch_code', { p_batch: o.id });
+  if (error) { beState.err = error.message; return renderEditBatch(); }
+  const { data: fresh } = await db.from('batches').select('*').eq('id', o.id).single();
+  if (fresh) {
+    const i = allBatchesCache.findIndex(x => x.id === o.id); if (i >= 0) allBatchesCache[i] = fresh;
+    if (typeof activeBatch !== 'undefined' && activeBatch && activeBatch.id === o.id) Object.assign(activeBatch, fresh);
+  }
+  closeEditBatch();
+  if (typeof activeBatch !== 'undefined' && activeBatch && activeBatch.id === o.id && typeof openBatchWorkspace === 'function') await openBatchWorkspace(o.id);
+  if (typeof showBatchSavedNote === 'function') showBatchSavedNote(`Batch ID changed to ${data}.`);
 }
