@@ -18,7 +18,13 @@ let CATALOG_CODES = {};
 let DURATIONS = [];
 const ADD_NEW = '__add_new__';
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-const STATUSES = ['Confirmed','To be confirmed','Pending','Newly added Module','Postponed','Not done','Cancelled'];
+const STATUSES = ['TBC', 'Confirmed', 'Postponed', 'Preponed', 'Cancelled'];
+// Older status names (before 16 Dec 2026) that still mean "not confirmed yet".
+const TBC_STATUSES = ['TBC', 'To be confirmed', 'Pending', 'Newly added Module'];
+function isTbcStatus(st) { return !st || TBC_STATUSES.includes(st); }
+// Confirmed or Preponed (moved earlier, still taking place).
+function isConfirmedStatus(st) { return st === 'Confirmed' || st === 'Preponed'; }
+function statusLabel(st) { return isTbcStatus(st) ? 'TBC' : st === 'Not done' ? 'Cancelled' : st; }
 // Cancelled and Postponed sessions won't run on their date: they don't book the mentor or count as live.
 const OFF_STATUSES = ['Cancelled', 'Postponed'];
 function isOffSession(s) { return OFF_STATUSES.includes(s && s.confirmation_status); }
@@ -585,7 +591,7 @@ setInterval(() => renderGreeting(), 60 * 1000);
 let kpiLists = { running: [], assigned: [], today: [], pending: [] };
 function hasMentor(s) { return !s.is_tbc && Array.isArray(s.mentor_ids) && s.mentor_ids.length > 0; }
 function isConfirmedSession(s) { return s.confirmation_status === 'Confirmed' || s.confirmation_status === 'Completed'; }
-function isPendingSession(s) { return s.is_tbc || s.confirmation_status === 'To be confirmed' || s.confirmation_status === 'Pending'; }
+function isPendingSession(s) { return s.is_tbc || isTbcStatus(s.confirmation_status); }
 let dashBatches = [];
 let batchStageFilter = 'all';
 function setBatchStageFilter(k) { batchStageFilter = k; renderBatchesTable(); }
@@ -630,7 +636,7 @@ function renderBatchesTable() {
   bTbody.innerHTML = rows.map(b => {
     const bSes = effectiveBatchSessions(b).filter(s => !isOffSession(s));
     const conf = bSes.filter(s => s.confirmation_status === 'Confirmed').length;
-    const pend = bSes.filter(s => s.is_tbc || s.confirmation_status === 'To be confirmed' || s.confirmation_status === 'Pending').length;
+    const pend = bSes.filter(s => s.is_tbc || isTbcStatus(s.confirmation_status)).length;
     const dropped = batchStage(b) === 'Dropped';
     return `
       <tr class="hover:bg-slate-50 ${dropped ? 'opacity-60' : ''}">
@@ -1069,7 +1075,7 @@ function cancelEditSession() {
   document.getElementById('ses-name').value = '';
   document.getElementById('ses-remarks').value = '';
   document.getElementById('ses-tbc').checked = false;
-  document.getElementById('ses-status').value = 'To be confirmed';
+  document.getElementById('ses-status').value = 'TBC';
   document.getElementById('ses-no').value = `Session ${batchSessionsCache.filter(s => !s.only_for_batch).length + 1}`;
   const of = document.getElementById('ses-onlyfor'); if (of) of.value = '';
   document.getElementById('clash-alert-box').classList.add('hidden');
@@ -1256,7 +1262,7 @@ function renderSessionRows(sessions) {
           <select onchange="updateSessionStatus('${esc(s.id)}', this.value)" ${canEditActiveBatch() && !shared ? '' : `disabled title="${shared ? 'Change this in the main batch' : 'View only'}"`} class="text-xs font-semibold px-2.5 py-1 rounded-full border ${
             s.confirmation_status === 'Confirmed' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'
           }">
-            ${STATUSES.map(st => `<option value="${esc(st)}" ${s.confirmation_status === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
+            ${STATUSES.map(st => `<option value="${esc(st)}" ${statusLabel(s.confirmation_status) === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
           </select>
         </td>
         <td class="py-3 px-4 text-center">${completedCell(s, shared)}</td>

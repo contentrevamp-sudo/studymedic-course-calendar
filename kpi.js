@@ -88,8 +88,8 @@ function kpiFilteredRows() {
 }
 
 function kpiStatusBadge(s) {
-  const st = s.confirmation_status || 'To be confirmed';
-  const cls = st === 'Confirmed' ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+  const st = statusLabel(s.confirmation_status);
+  const cls = isConfirmedStatus(st) ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
     : st === 'Completed' ? 'bg-slate-100 text-slate-700 border-slate-300'
     : 'bg-amber-50 text-amber-800 border-amber-200';
   return `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${cls}">${esc(st)}</span>`;

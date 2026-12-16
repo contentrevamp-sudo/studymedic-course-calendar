@@ -46,7 +46,7 @@ async function buildNotifications() {
       open: () => calOpenSession(s.batch_id, s.id) });
   });
   // 2. Not confirmed yet (mentor assigned)
-  upcoming.filter(s => s.session_date <= inDays(3) && !s.is_tbc && (s.mentor_ids || []).length && ['To be confirmed', 'Pending'].includes(s.confirmation_status)).forEach(s => {
+  upcoming.filter(s => s.session_date <= inDays(3) && !s.is_tbc && (s.mentor_ids || []).length && isTbcStatus(s.confirmation_status)).forEach(s => {
     items.push({ key: `unconf:${s.id}:${s.session_date}:${s.confirmation_status}`, sev: notifDaysUntil(s.session_date) <= 1 ? 'high' : 'med', ico: '⏳',
       title: `Not confirmed yet · ${bName(s.batch_id)}`, text: `${label(s)} — ${slot(s)} (${s.confirmation_status})`, when: notifWhen(s.session_date), sort: s.session_date,
       open: () => calOpenSession(s.batch_id, s.id) });

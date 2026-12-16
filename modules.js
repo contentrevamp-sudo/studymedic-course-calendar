@@ -143,8 +143,8 @@ function calendarItemsByDate() {
 function sessionColour(s) {
   if (s.confirmation_status === 'Cancelled') return 'bg-slate-100 text-slate-500 line-through';
   if (s.confirmation_status === 'Postponed') return 'bg-orange-50 text-orange-800 italic';
-  if (s.confirmation_status === 'Not done') return 'bg-red-50 text-red-700';
-  if (s.is_tbc || ['To be confirmed', 'Pending'].includes(s.confirmation_status)) return 'bg-amber-50 text-amber-800';
+  if (s.is_tbc || isTbcStatus(s.confirmation_status)) return 'bg-amber-50 text-amber-800';
+  if (s.confirmation_status === 'Preponed') return 'bg-teal-50 text-teal-800';
   if (s.confirmation_status === 'Confirmed') return 'bg-emerald-50 text-emerald-800';
   return 'bg-blue-50 text-blue-800';
 }
@@ -165,8 +165,8 @@ function renderCalendar() {
   const dotColour = it => it.kind === 'key' ? 'bg-purple-500'
     : it.s.confirmation_status === 'Cancelled' ? 'bg-slate-300'
     : it.s.confirmation_status === 'Postponed' ? 'bg-orange-500'
-    : it.s.confirmation_status === 'Not done' ? 'bg-red-500'
-    : (it.s.is_tbc || ['To be confirmed', 'Pending'].includes(it.s.confirmation_status)) ? 'bg-amber-400'
+    : (it.s.is_tbc || isTbcStatus(it.s.confirmation_status)) ? 'bg-amber-400'
+    : it.s.confirmation_status === 'Preponed' ? 'bg-teal-500'
     : it.s.confirmation_status === 'Confirmed' ? 'bg-emerald-500' : 'bg-blue-500';
   const first = new Date(y, m - 1, 1);
   const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
@@ -238,10 +238,10 @@ function renderCalendar() {
       </div>
       <div class="flex flex-wrap gap-3 text-[11px] text-slate-600">
         <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800">Confirmed</span>
-        <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800">TBC / Pending</span>
-        <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-800">Other status</span>
+        <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800">TBC</span>
+        <span class="px-2 py-0.5 rounded bg-teal-50 text-teal-800">Preponed</span>
         <span class="px-2 py-0.5 rounded bg-orange-50 text-orange-800 italic">Postponed</span>
-        <span class="px-2 py-0.5 rounded bg-red-50 text-red-700">Not done</span>
+        <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 line-through">Cancelled</span>
         <span class="px-2 py-0.5 rounded bg-purple-100 text-purple-800">📌 Key date</span>
         <span>Times are IST unless marked GMT / PST.</span>
         <span>Click a day to see everything on it.</span>

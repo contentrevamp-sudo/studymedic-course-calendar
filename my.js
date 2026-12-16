@@ -23,7 +23,7 @@ const myMentors = s => s.is_tbc || !(s.mentor_ids || []).length ? '' :
 const myAddDays = (iso, n) => { const [y, m, d] = iso.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d + n)); return t.toISOString().slice(0, 10); };
 const myDay = iso => { const [y, m, d] = iso.split('-').map(Number); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(y, m - 1, d).getDay()]; };
 const myTime = s => `${String(s.start_time || '').slice(0, 5)}–${String(s.end_time || '').slice(0, 5)} ${s.timezone || ''}`;
-const myUnconfirmed = s => ['To be confirmed', 'Pending', 'Newly added Module'].includes(s.confirmation_status);
+const myUnconfirmed = s => isTbcStatus(s.confirmation_status);
 const myStatusPill = s => {
   const done = s.confirmation_status === 'Confirmed' && myEnded(s);
   const label = done ? 'Completed' : (s.is_tbc && !isOffSession(s) ? 'Mentor TBC' : s.confirmation_status);
@@ -128,7 +128,7 @@ function renderMyDashboard() {
   const attn = [
     ['No mentor yet (next 7 days)', noMentor7, 'Assign a mentor'],
     ['Mentor not confirmed (next 7 days)', unconf7, 'Confirm with the mentor'],
-    ['Past sessions still not updated', notUpdated, 'Mark Confirmed, Not done or Postponed'],
+    ['Past sessions still not updated', notUpdated, 'Mark Confirmed, Postponed or Cancelled'],
     ...(typeof canMarkSent === 'function' && canMarkSent() ? [
       ['Rescheduled — send the schedule again', live.filter(s => s.session_date >= today && schedStatusOf(s) === 'Resend needed'), 'Open Schedule Sent'],
       ['Schedule not sent yet (next 7 days)', next7.filter(s => schedStatusOf(s) === 'Not sent'), 'Open Schedule Sent'],

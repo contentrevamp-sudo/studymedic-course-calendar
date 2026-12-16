@@ -29,7 +29,6 @@ const RPT_BUCKETS = [
   { key: 'pending',   label: 'Awaiting confirmation', color: '#fbb315' },
   { key: 'tbc',       label: 'Mentor TBC',            color: '#f18a59' },
   { key: 'postponed', label: 'Postponed',             color: '#8a6d3b' },
-  { key: 'notdone',   label: 'Not done',              color: '#9b59b6' },
   { key: 'cancelled', label: 'Cancelled',             color: '#dc3c3d' }
 ];
 const rptState = { report: 'summary', preset: 'this_month', from: '', to: '', course: 'ALL', stream: 'ALL', coord: 'ALL', tl: 'ALL', stage: 'ALL',
@@ -80,9 +79,9 @@ function rSessionEnded(s) { return sessionUtcRange(s.session_date, s.start_time,
 function rBucket(s) {
   if (s.confirmation_status === 'Cancelled') return 'cancelled';
   if (s.confirmation_status === 'Postponed') return 'postponed';
-  if (s.confirmation_status === 'Not done') return 'notdone';
+  if (s.confirmation_status === 'Not done') return 'cancelled';
   if (s.is_tbc || !(s.mentor_ids || []).length) return 'tbc';
-  if (s.confirmation_status === 'Confirmed') return rSessionEnded(s) ? 'conducted' : 'confirmed';
+  if (isConfirmedStatus(s.confirmation_status)) return rSessionEnded(s) ? 'conducted' : 'confirmed';
   return 'pending';
 }
 const rBucketLabel = k => (RPT_BUCKETS.find(b => b.key === k) || {}).label || k;
@@ -253,10 +252,10 @@ function buildSummary() {
     const cc = rCountBuckets(cs);
     const lv = cs.filter(s => !isOffSession(s));
     return [cn, bs.filter(b => batchStage(b) === 'Running').length, bs.filter(b => batchStage(b) === 'Upcoming').length, bs.length,
-      cs.length, cc.conducted, cc.confirmed, cc.pending, cc.tbc, cc.postponed, cc.notdone, cc.cancelled, rH(lv.reduce((n, s) => n + rHours(s), 0)),
+      cs.length, cc.conducted, cc.confirmed, cc.pending, cc.tbc, cc.postponed, cc.cancelled, rH(lv.reduce((n, s) => n + rHours(s), 0)),
       rPctTxt(rPct(cc.conducted + cc.confirmed, lv.length))];
   });
-  const courseCols = ['Course', 'Running batches', 'Upcoming batches', 'Batches in scope', 'Sessions', 'Conducted', 'Confirmed (upcoming)', 'Awaiting confirmation', 'Mentor TBC', 'Postponed', 'Not done', 'Cancelled', 'Hours planned', 'Confirmation rate'];
+  const courseCols = ['Course', 'Running batches', 'Upcoming batches', 'Batches in scope', 'Sessions', 'Conducted', 'Confirmed (upcoming)', 'Awaiting confirmation', 'Mentor TBC', 'Postponed', 'Cancelled', 'Hours planned', 'Confirmation rate'];
   const trend = rTrendBuckets(ses, from, to);
 
   const attention = [
@@ -278,7 +277,6 @@ function buildSummary() {
       ${rTile('Awaiting confirmation', c.pending, 'mentor assigned, not confirmed', c.pending ? 'bg-amber-50 border-amber-200' : '')}
       ${rTile('Mentor TBC', c.tbc, 'no mentor yet', c.tbc ? 'bg-amber-50 border-amber-200' : '')}
       ${rTile('Postponed', c.postponed, 'new date not fixed yet')}
-      ${rTile('Not done', c.notdone, 'marked “Not done”')}
       ${rTile('Mentors used', usedDocs.size, `of ${activeDocs.size} active mentors`)}
       ${rTile('Back-to-back', b2b, 'gaps of 30 min or less')}
       ${rTile('Double-bookings', clashes, 'overlapping sessions', clashes ? 'bg-red-50 border-red-200' : '')}
@@ -293,7 +291,7 @@ function buildSummary() {
     ${rCard('Sessions by course', rHBars(courseRows.map(r => ({ label: r[0], value: r[4] })).sort((a, b) => b.value - a.value), 'sessions'))}`;
   const kpis = [['Batches in scope', batches.length], ...BATCH_STAGES.map(st => [`Batches ${st.label}`, stageCount[st.key]]),
     ['Sessions in period', ses.length], ['Hours planned', rH(hoursPlanned)], ['Conducted', c.conducted], ['Hours delivered', rH(hoursDone)],
-    ['Confirmed (upcoming)', c.confirmed], ['Awaiting confirmation', c.pending], ['Mentor TBC', c.tbc], ['Postponed', c.postponed], ['Not done', c.notdone], ['Cancelled', c.cancelled],
+    ['Confirmed (upcoming)', c.confirmed], ['Awaiting confirmation', c.pending], ['Mentor TBC', c.tbc], ['Postponed', c.postponed], ['Cancelled', c.cancelled],
     ['Delivery rate', rPctTxt(delivery)], ['Confirmation rate', rPctTxt(confirmRate)], ['Cancellation rate', rPctTxt(cancelRate)],
     ['Mentors used', usedDocs.size], ['Active mentors', activeDocs.size], ['Back-to-back', b2b], ['Double-bookings', clashes],
     ...attention.map(([n, t]) => [`Attention: ${t}`, n])];
@@ -326,9 +324,9 @@ function buildCourses() {
     return { b, stage, c, total: lv.length, inPeriod, progress, elapsed, health, next, kd };
   });
   const cols = ['Batch ID', 'Batch name', 'Course', 'Stream', 'Stage', 'Start', 'End', 'Coordinator', 'Team lead', 'Sessions (not cancelled)', `Sessions in period`,
-    'Conducted', 'Confirmed (upcoming)', 'Awaiting confirmation', 'Mentor TBC', 'Postponed', 'Not done', 'Cancelled', 'Sessions conducted %', 'Batch time elapsed %', 'Health', 'Next session', 'Next key date'];
+    'Conducted', 'Confirmed (upcoming)', 'Awaiting confirmation', 'Mentor TBC', 'Postponed', 'Cancelled', 'Sessions conducted %', 'Batch time elapsed %', 'Health', 'Next session', 'Next key date'];
   const data = rows.map(r => [r.b.batch_code, r.b.batch_name, r.b.course_name, r.b.stream_name, r.stage, r.b.start_date || '', r.b.end_date || '', rStaffName(r.b.coordinator_id), rStaffName(r.b.team_lead_id),
-    r.total, r.inPeriod, r.c.conducted, r.c.confirmed, r.c.pending, r.c.tbc, r.c.postponed, r.c.notdone, r.c.cancelled, rPctTxt(r.progress), rPctTxt(r.elapsed), r.health,
+    r.total, r.inPeriod, r.c.conducted, r.c.confirmed, r.c.pending, r.c.tbc, r.c.postponed, r.c.cancelled, rPctTxt(r.progress), rPctTxt(r.elapsed), r.health,
     r.next ? fmtSlot(r.next.session_date, r.next.start_time, r.next.end_time, r.next.timezone) : '', r.kd ? `${r.kd.label} ${fmtDMY(r.kd.event_date)}` : '']);
   const healthTone = h => /Behind|without|update/.test(h) ? 'text-amber-800 font-semibold' : /Dropped/.test(h) ? 'text-red-700 font-semibold' : /On track|Closed/.test(h) ? 'text-emerald-700 font-semibold' : 'text-slate-600';
   const screen = rows.map(r => [
@@ -337,7 +335,7 @@ function buildCourses() {
     `${rStageCell(r.b)}<div class="text-[11px] text-slate-500 mt-1 whitespace-nowrap">${esc(rNice(r.b.start_date))} – ${esc(rNice(r.b.end_date))}</div>`,
     `<div class="text-[11px]">${esc(rStaffName(r.b.coordinator_id))}</div><div class="text-[11px] text-slate-500">TL: ${esc(rStaffName(r.b.team_lead_id))}</div>`,
     `<b>${r.c.conducted}</b> / ${r.total}`, rBar(r.progress), rBar(r.elapsed, 'rpt-prog-muted'),
-    `${r.c.pending ? `<span class="text-amber-800">${r.c.pending} awaiting</span><br>` : ''}${r.c.tbc ? `<span class="text-orange-800">${r.c.tbc} TBC</span><br>` : ''}${r.c.postponed ? `${r.c.postponed} postponed<br>` : ''}${r.c.notdone ? `${r.c.notdone} not done<br>` : ''}${r.c.cancelled ? `<span class="text-red-700">${r.c.cancelled} cancelled</span>` : ''}${!(r.c.pending + r.c.tbc + r.c.notdone + r.c.cancelled) ? '—' : ''}`,
+    `${r.c.pending ? `<span class="text-amber-800">${r.c.pending} awaiting</span><br>` : ''}${r.c.tbc ? `<span class="text-orange-800">${r.c.tbc} TBC</span><br>` : ''}${r.c.postponed ? `${r.c.postponed} postponed<br>` : ''}${r.c.cancelled ? `<span class="text-red-700">${r.c.cancelled} cancelled</span>` : ''}${!(r.c.pending + r.c.tbc + r.c.cancelled) ? '—' : ''}`,
     `<span class="${healthTone(r.health)}">${esc(r.health)}</span>`,
     `${r.next ? `<div class="whitespace-nowrap">${esc(shortDate(r.next.session_date))}</div>` : '—'}${r.kd ? `<div class="text-[11px] text-purple-800 whitespace-nowrap">📌 ${esc(r.kd.label)} ${esc(shortDate(r.kd.event_date))}</div>` : ''}`]);
   const html = `
@@ -410,9 +408,9 @@ function buildMentors() {
   rows.sort((a, b) => b.hours - a.hours || a.d.name.localeCompare(b.d.name));
   const used = rows.filter(r => r.list.length), idle = rows.filter(r => !r.list.length);
   const over = rows.filter(r => r.peak > r.d.cap), clashDocs = rows.filter(r => r.is.clash);
-  const cols = ['Mentor code', 'Mentor', 'Role(s)', 'Status', 'Courses', 'Sessions', 'Hours', 'Weekly limit (h)', 'Busiest week (h)', 'Utilisation %', 'Batches', 'Conducted', 'Upcoming confirmed', 'Awaiting confirmation', 'Not done', 'Back-to-back', 'Double-bookings', 'Flags'];
+  const cols = ['Mentor code', 'Mentor', 'Role(s)', 'Status', 'Courses', 'Sessions', 'Hours', 'Weekly limit (h)', 'Busiest week (h)', 'Utilisation %', 'Batches', 'Conducted', 'Upcoming confirmed', 'Awaiting confirmation', 'Back-to-back', 'Double-bookings', 'Flags'];
   const data = rows.map(r => [r.d.code, r.d.name, [...r.d.roles].join(', '), r.status, [...r.d.courses].join(', '), r.list.length, rH(r.hours), r.d.cap, rH(r.peak), rPctTxt(r.util), r.batches,
-    r.c.conducted, r.c.confirmed, r.c.pending, r.c.notdone, r.is.b2b, r.is.clash, r.flags.join('; ')]);
+    r.c.conducted, r.c.confirmed, r.c.pending, r.is.b2b, r.is.clash, r.flags.join('; ')]);
   const screen = rows.map(r => [`<div class="font-semibold text-slate-900">${esc(r.d.name)}</div><div class="text-[11px] text-slate-500">${esc(r.d.code)}${r.d.roles.size ? ' · ' + esc([...r.d.roles].join(', ')) : ''}</div>`,
     esc([...r.d.courses].join(', ')), `<b>${r.list.length}</b>`, rH(r.hours), `${rH(r.peak)} / ${r.d.cap}`, rBar(r.util, r.util > 100 ? 'rpt-prog-warn' : ''), r.batches,
     r.flags.length ? r.flags.map(f => `<span class="inline-block mr-1 mb-1 px-1.5 py-0.5 rounded border text-[10px] ${/double|over|not Active/.test(f) ? 'bg-red-50 border-red-200 text-red-800' : /no sessions/.test(f) ? 'bg-slate-100 border-slate-200 text-slate-600' : 'bg-amber-50 border-amber-200 text-amber-800'}">${esc(f)}</span>`).join('') : '—']);
@@ -485,9 +483,9 @@ async function buildOps() {
   const ses = rFilteredSessions(batches, from, to);
   const trend = rTrendBuckets(ses, from, to);
   const weekRows = trend.map(t => { const lv = t.list.filter(s => !isOffSession(s));
-    return [t.label, t.list.length, t.c.conducted, t.c.confirmed, t.c.pending, t.c.tbc, t.c.postponed, t.c.notdone, t.c.cancelled,
+    return [t.label, t.list.length, t.c.conducted, t.c.confirmed, t.c.pending, t.c.tbc, t.c.postponed, t.c.cancelled,
       rPctTxt(rPct(t.c.conducted + t.c.confirmed, lv.length)), rPctTxt(rPct(t.c.cancelled, t.list.length)), rH(lv.reduce((n, s) => n + rHours(s), 0))]; });
-  const weekCols = ['Period', 'Scheduled', 'Conducted', 'Confirmed (upcoming)', 'Awaiting confirmation', 'Mentor TBC', 'Postponed', 'Not done', 'Cancelled', 'Confirmation rate', 'Cancellation rate', 'Hours'];
+  const weekCols = ['Period', 'Scheduled', 'Conducted', 'Confirmed (upcoming)', 'Awaiting confirmation', 'Mentor TBC', 'Postponed', 'Cancelled', 'Confirmation rate', 'Cancellation rate', 'Hours'];
   // Planning lead time: days between a session being created and taking place.
   const created = ses.filter(s => s.created_at);
   const leads = created.map(s => Math.round((rDate(s.session_date) - rDate(String(s.created_at).slice(0, 10))) / 86400000)).filter(n => n >= 0);
@@ -525,7 +523,6 @@ async function buildOps() {
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
       ${rTile('Average planning lead time', avgLead === null ? '—' : `${avgLead} days`, 'from a session being added to it taking place')}
       ${rTile('Added less than 7 days ahead', short, `of ${leads.length} sessions`, short ? 'bg-amber-50 border-amber-200' : '')}
-      ${rTile('Not done', rCountBuckets(ses).notdone, 'sessions that did not happen')}
       ${rTile('Cancelled', rCountBuckets(ses).cancelled, `${rPctTxt(rPct(rCountBuckets(ses).cancelled, ses.length))} of sessions`)}
     </div>
     ${rCard('Change history', changeHtml)}

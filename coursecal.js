@@ -13,7 +13,7 @@ const CC_LIBS = {
 };
 const CC_NAVY = '#1c3a6e', CC_GOLD = '#b8860b', CC_BOX = '#f3f6fb', CC_ALT = '#f6f8fb', CC_LINE = '#d6dce6';
 const CC_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const CC_SESSION_STATUSES = ['Completed', 'Scheduled', 'Rescheduled', 'Postponed', 'Not done', 'Cancelled'];
+const CC_SESSION_STATUSES = ['Completed', 'Scheduled', 'Rescheduled', 'Preponed', 'Postponed', 'Cancelled'];
 
 function ccLoad(url, ready) {
   if (ready()) return Promise.resolve();
@@ -46,19 +46,18 @@ function ccTitle(b) {
 function ccMentorStatus(s) {
   if (s.confirmation_status === 'Cancelled') return '-';
   if (s.is_tbc || !(s.mentor_ids || []).length) return 'TBC';
-  if (s.confirmation_status === 'Postponed') return 'Pending';   // mentor must re-confirm for the new date
-  if (['Confirmed', 'Not done'].includes(s.confirmation_status)) return 'Confirmed';
-  if (s.confirmation_status === 'Pending') return 'Pending';
-  if (s.confirmation_status === 'Newly added Module') return 'New module';
+  if (s.confirmation_status === 'Postponed') return 'TBC';   // mentor must re-confirm for the new date
+  if (isConfirmedStatus(s.confirmation_status)) return 'Confirmed';
   return 'TBC';
 }
 function ccSessionStatus(s) {
   if (s.confirmation_status === 'Cancelled') return 'Cancelled';
   if (s.confirmation_status === 'Postponed') return 'Postponed';
-  if (s.confirmation_status === 'Not done') return 'Not done';
+  if (s.confirmation_status === 'Not done') return 'Cancelled';
   if (s.is_completed) return 'Completed';
   const end = sessionUtcRange(s.session_date, s.start_time, s.end_time, s.timezone)[1] * 60000;   // minutes → ms
   if (end <= Date.now()) return 'Completed';
+  if (s.confirmation_status === 'Preponed') return 'Preponed';
   if (/Rescheduled from/i.test(s.remarks || '')) return 'Rescheduled';
   return 'Scheduled';
 }
@@ -169,7 +168,7 @@ async function downloadCourseCalendarPdf(batchId) {
   cell('Course Coordinator: ', d.meta.coordinator, 80, boxY + 10.8, 64);
   cell('Team Lead: ', d.meta.teamLead, W - M - 3, boxY + 10.8, 50, 'right');
 
-  const statusColor = v => ({ Completed: '#0b7a2a', Cancelled: '#c0392b', Rescheduled: '#a05a00', Postponed: '#8a4b08', 'Not done': '#7d3c98', TBC: '#a05a00', Pending: '#a05a00' })[v];
+  const statusColor = v => ({ Completed: '#0b7a2a', Cancelled: '#c0392b', Rescheduled: '#a05a00', Postponed: '#8a4b08', Preponed: '#0f766e', TBC: '#a05a00', Pending: '#a05a00' })[v];
   doc.autoTable({
     startY: boxY + 19,
     margin: { left: M, right: M, top: 14, bottom: 16 },
@@ -272,7 +271,7 @@ async function downloadCourseCalendarExcel(batchId) {
     c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
     c.border = { top: thin, bottom: thin, left: thin, right: thin };
   });
-  const colour = { Completed: 'FF0B7A2A', Cancelled: 'FFC0392B', Rescheduled: 'FFA05A00', Postponed: 'FF8A4B08', 'Not done': 'FF7D3C98', TBC: 'FFA05A00', Pending: 'FFA05A00' };
+  const colour = { Completed: 'FF0B7A2A', Cancelled: 'FFC0392B', Rescheduled: 'FFA05A00', Postponed: 'FF8A4B08', Preponed: 'FF0F766E', TBC: 'FFA05A00', Pending: 'FFA05A00' };
   const rows = d.rows.length ? d.rows : [['', '', '', '', '', 'No sessions scheduled yet.', '', '', '']];
   rows.forEach((r, i) => {
     const row = ws.getRow(12 + i);
