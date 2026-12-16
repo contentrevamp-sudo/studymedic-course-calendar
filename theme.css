@@ -730,3 +730,47 @@ body.theme-prime .td-add { border-color: var(--pv-border-strong); }
 body.theme-prime .td-row { border-color: var(--pv-border); }
 .club-tag.is-only { background: #fef3c7; color: #92400e; border-color: #fde68a; }
 .club-also { font-size: 11px; font-weight: 600; color: #6d28d9; margin-top: 2px; white-space: normal; }
+
+/* ---------- Change Approvals (approvals.js) ---------- */
+.ch-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px 16px; }
+.ch-card-act { border-color: #a78bfa; box-shadow: 0 0 0 3px rgba(167, 139, 250, .18); }
+.ch-line { display: flex; flex-wrap: wrap; gap: 6px 0; margin-top: 12px; padding-top: 10px; border-top: 1px dashed #e2e8f0; list-style: none; padding-left: 0; }
+.ch-step { display: flex; gap: 8px; align-items: flex-start; flex: 1 1 150px; min-width: 150px; position: relative; padding-right: 10px; }
+.ch-step + .ch-step::before { content: ''; position: absolute; left: -2px; top: 11px; width: 0; }
+.ch-dot { flex: none; width: 22px; height: 22px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; border: 2px solid #cbd5e1; color: #94a3b8; background: #fff; }
+.ch-title { font-size: 12px; font-weight: 700; color: #1e293b; }
+.ch-who { font-size: 11px; color: #475569; }
+.ch-note { font-size: 11px; color: #64748b; font-style: italic; }
+.ch-done .ch-dot { border-color: #10b981; background: #10b981; color: #fff; }
+.ch-now .ch-dot { border-color: #8b5cf6; background: #f5f3ff; color: #6d28d9; }
+.ch-now .ch-title { color: #6d28d9; }
+.ch-no .ch-dot { border-color: #ef4444; background: #ef4444; color: #fff; }
+.ch-no .ch-title { color: #b91c1c; }
+.ch-skip .ch-dot { border-style: dashed; }
+.ch-skip .ch-title, .ch-todo .ch-title { color: #94a3b8; }
+.ch-chip { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; }
+.ch-chip-wait { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
+.ch-chip-dc { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+.ch-chip-ok { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.ch-chip-no { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.ch-chip-off { background: #f1f5f9; color: #64748b; border-color: #e2e8f0; }
+.ch-chip-post { background: #fff7ed; color: #9a3412; border-color: #fed7aa; }
+.ch-chip-pre { background: #f0fdfa; color: #0f766e; border-color: #99f6e4; }
+.ch-btn { font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #1e293b; white-space: nowrap; }
+.ch-btn:hover { background: #f8fafc; }
+.ch-btn-ok { background: #047857; border-color: #047857; color: #fff; }
+.ch-btn-ok:hover { background: #065f46; }
+.ch-btn-no { background: #fff; border-color: #fecaca; color: #b91c1c; }
+.ch-btn-no:hover { background: #fef2f2; }
+.ch-tab { font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 999px; border: 1px solid #e2e8f0; background: #fff; color: #334155; }
+.ch-tab.is-on { background: #1e3a8a; border-color: #1e3a8a; color: #fff; }
+.ch-count { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 2px; border-radius: 999px; background: rgba(148, 163, 184, .25); font-size: 11px; }
+.ch-under { display: inline-block; white-space: nowrap; margin-top: 4px; font-size: 11px; font-weight: 600; color: #6d28d9; background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 6px; padding: 1px 6px; text-align: left; }
+.ch-kind { display: inline-flex; gap: 6px; align-items: center; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+.ch-toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); background: #0f172a; color: #fff; font-size: 13px; padding: 10px 16px; border-radius: 10px; opacity: 0; pointer-events: none; transition: all .25s; z-index: 80; max-width: 92vw; }
+.ch-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+body.theme-prime .ch-card { background: #0f172a; border-color: #1e293b; }
+body.theme-prime .ch-title { color: #e2e8f0; }
+body.theme-prime .ch-who, body.theme-prime .ch-note { color: #94a3b8; }
+body.theme-prime .ch-btn, body.theme-prime .ch-tab, body.theme-prime .ch-dot { background: #0f172a; color: #e2e8f0; border-color: #334155; }
+body.theme-prime .ch-tab.is-on { background: #1e40af; border-color: #1e40af; }

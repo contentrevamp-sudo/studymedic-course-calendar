@@ -82,6 +82,7 @@
           <button aria-label="Today's Live Classes" type="button"  data-sbtab="today" onclick="sbGo('today')" data-tip="Today's Live Classes" class="sb-item sb-sub "><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="sb-label">Today's Live Classes</span></button>
           <button aria-label="Calendar" type="button"  data-sbtab="calendar" onclick="sbGo('calendar')" data-tip="Calendar" class="sb-item sb-sub "><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M16 2.5v4M8 2.5v4M3 10h18"/></svg><span class="sb-label">Calendar</span></button>
           <button aria-label="Schedule Sent" type="button" id="sb-sent" data-sbtab="sent" onclick="sbGo('sent')" data-tip="Schedule Sent" class="sb-item sb-sub hidden"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg><span class="sb-label">Schedule Sent</span><span id="sb-sent-badge" class="sb-badge hidden"></span></button>
+          <button aria-label="Change Approvals" type="button" data-sbtab="approvals" onclick="sbGo('approvals')" data-tip="Change Approvals" class="sb-item sb-sub hidden"><svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 12l2 2 4-4"/><path d="M12 3l7 4v5c0 4.5-3 8-7 9-4-1-7-4.5-7-9V7z"/></svg><span class="sb-label">Change Approvals</span><span id="sb-approvals-badge" class="sb-badge hidden"></span></button>
         </div></div>
       </div>
       <div class="sb-group" data-group="mentors">
@@ -244,6 +245,7 @@
         <button onclick="switchHomeTab('sent')" id="tab-btn-sent" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
           Schedule Sent
         </button>
+        <button onclick="switchHomeTab('approvals')" id="tab-btn-approvals" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">Change Approvals</button>
         <button onclick="switchHomeTab('activity')" id="tab-btn-activity" class="hidden px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
           Activity Log
         </button>
@@ -342,6 +344,7 @@
       <!-- Tab 7: Activity Log — SuperAdmin only (filled by modules.js) -->
       <div id="home-tab-activity" class="hidden"></div>
       <div id="home-tab-sent" class="hidden"></div>
+      <div id="home-tab-approvals" class="hidden"></div>
       <div id="home-tab-access" class="hidden"></div>
       <div id="home-tab-mentordir" class="hidden"></div>
       <div id="home-tab-teamdir" class="hidden"></div>
@@ -692,6 +695,7 @@
       <button type="button" id="msheet-admin-mentors" onclick="closeMobileMenu(); openNewMentor()" class="hidden msheet-btn">＋ Add Mentor</button>
       <button type="button" id="msheet-admin-users" onclick="closeMobileMenu(); showView('view-home'); switchHomeTab('access')" class="hidden msheet-btn">👥 Manage Users</button>
       <button type="button" id="msheet-sent" onclick="mobileGo('sent')" class="hidden msheet-btn">📨 Schedule Sent</button>
+      <button type="button" id="msheet-approvals" onclick="mobileGo('approvals')" class="hidden msheet-btn">🛂 Change Approvals</button>
       <button type="button" id="msheet-mgmt" onclick="mobileGo('mgmt')" class="hidden msheet-btn">📈 Management Reports</button>
       <button type="button" id="msheet-activity" onclick="mobileGo('activity')" class="hidden msheet-btn">📜 Activity Log</button>
       <button type="button" onclick="toggleTheme()" class="theme-toggle msheet-btn"><span class="tt-ico" aria-hidden="true">🌙</span> <span class="tt-txt">Dark mode</span></button>
@@ -789,6 +793,7 @@
   <script src="kpi.js"></script>
   <script src="prefs.js"></script>
   <script src="sent.js"></script>
+  <script src="approvals.js"></script>
   <script src="users-admin.js"></script>
   <script src="mentordir.js"></script>
   <script src="sidebar.js"></script>

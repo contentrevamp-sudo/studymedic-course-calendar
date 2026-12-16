@@ -516,7 +516,7 @@ function showView(viewId) {
   if (viewId === 'view-home') loadHomeDashboard();
 }
 
-const HOME_TABS = ['my', 'batches', 'mentors', 'today', 'calendar', 'report', 'streams', 'mgmt', 'activity', 'sent', 'access', 'mentordir', 'teamdir', 'tasks', 'todo'];
+const HOME_TABS = ['my', 'batches', 'mentors', 'today', 'calendar', 'report', 'streams', 'mgmt', 'activity', 'sent', 'approvals', 'access', 'mentordir', 'teamdir', 'tasks', 'todo'];
 let activeHomeTab = 'my';   // every sign-in lands on the Dashboard
 
 function switchHomeTab(tab) {
@@ -915,7 +915,8 @@ async function openBatchWorkspace(batchId) {
   const [bRes, sRes, mRes] = await Promise.all([
     db.from('batches').select('*').eq('id', batchId).single(),
     db.from('live_sessions').select('*').eq('batch_id', batchId).order('sl_no', { ascending: true }),
-    db.from('mentors').select('*').order('name', { ascending: true })
+    db.from('mentors').select('*').order('name', { ascending: true }),
+    typeof chLoad === 'function' ? chLoad(true) : null
   ]);
   if (bRes.error) {
     if (await ensureSignedIn()) showView('view-home');
@@ -1066,7 +1067,8 @@ function startEditSession(id) {
   document.getElementById('ses-name').value = s.session_name || '';
   document.getElementById('ses-status').value = statusLabel(s.confirmation_status);
   document.getElementById('ses-remarks').value = s.remarks || '';
-  sesOrig = { start: sessionUtcRange(s.session_date, s.start_time, s.end_time, s.timezone || 'IST')[0], status: statusLabel(s.confirmation_status), date: s.session_date, time: String(s.start_time).slice(0, 5), tz: s.timezone || 'IST' };
+  sesOrig = { start: sessionUtcRange(s.session_date, s.start_time, s.end_time, s.timezone || 'IST')[0], status: statusLabel(s.confirmation_status), date: s.session_date, time: String(s.start_time).slice(0, 5), end: String(s.end_time).slice(0, 5), tz: s.timezone || 'IST',
+    needs: typeof chNeedsApproval === 'function' && chNeedsApproval(s), open: typeof chOpenFor === 'function' ? chOpenFor(s.id) : null };
   document.getElementById('ses-cancel-reason').value = s.cancel_reason || '';
   sesStatusSync();
   const of = document.getElementById('ses-onlyfor'); if (of) of.value = s.only_for_batch || '';
@@ -1176,6 +1178,28 @@ document.getElementById('add-session-form').addEventListener('submit', async (e)
     document.getElementById('clash-alert-box').classList.remove('hidden');
     return;
   }
+  // Confirmed / schedule-sent session: a new slot or a cancellation is sent for approval (Team Lead → Manager);
+  // everything else in the form is saved now.
+  if (editingSessionId && sesNeedsRequest()) {
+    if (sesOrig.open) { document.getElementById('clash-alert-msg').textContent = `A change for this session is already waiting for approval (${sesOrig.open.stage}). Withdraw it on Change Approvals to ask for a different one.`; clashBox.classList.remove('hidden'); return; }
+    const cancel = fields.confirmation_status === 'Cancelled';
+    const reason = document.getElementById('ses-cancel-reason').value.trim();
+    if (!reason) { document.getElementById('clash-alert-msg').textContent = 'Please give a reason for the change.'; clashBox.classList.remove('hidden'); return; }
+    const rest = { ...fields };
+    ['session_date', 'session_month', 'start_time', 'end_time', 'timezone', 'confirmation_status'].forEach(k => delete rest[k]);
+    const { error: e1 } = await db.from('live_sessions').update(rest).eq('id', editingSessionId).select('id');
+    if (e1) { document.getElementById('clash-alert-msg').textContent = sessionWriteError(e1); clashBox.classList.remove('hidden'); return; }
+    const res = await chSubmitRequest(editingSessionId, { cancel, reason, date: session_date, start: start_time, end: end_time, tz: timezone });
+    if (res.error) { document.getElementById('clash-alert-msg').textContent = res.error; clashBox.classList.remove('hidden'); return; }
+    const sid = editingSessionId;
+    cancelEditSession();
+    await openBatchWorkspace(activeBatch.id);
+    if (typeof chToast === 'function') chToast(res.msg);
+    const ok = document.getElementById('session-success-box');
+    ok.textContent = res.msg; ok.classList.remove('hidden');
+    if (typeof refreshNotifications === 'function') refreshNotifications();
+    return;
+  }
   if (fields.confirmation_status === 'Cancelled') {
     fields.cancel_reason = document.getElementById('ses-cancel-reason').value.trim();
     const note = `Cancelled: ${fields.cancel_reason}`;
@@ -1278,7 +1302,8 @@ function renderSessionRows(sessions) {
         <td class="py-3 px-4 whitespace-nowrap font-mono text-xs">${esc(s.start_time.slice(0,5))} - ${esc(s.end_time.slice(0,5))} ${esc(s.timezone)}</td>
         <td class="py-3 px-4 font-medium whitespace-nowrap">${esc(s._no ?? s.session_no)}${shared && s._forUs ? ` <span class="club-tag is-only" title="In ${esc(s._main.batch_code || '')}'s timetable, only for this batch">Only for this batch</span>`
           : shared ? ` <span class="club-tag" title="From main batch ${esc(s._main.batch_code || '')} (${esc(s.session_no)} there)">Shared</span>` : ''}${s._onlyFor ? ` <span class="club-tag is-only" title="Not on this batch's calendar, numbering or progress">Only for ${esc(s._onlyFor.batch_code || '')}</span>` : ''}
-          ${alsoFor[s.id] ? `<div class="club-also">= ${alsoFor[s.id].map(esc).join(' · ')}</div>` : ''}</td>
+          ${alsoFor[s.id] ? `<div class="club-also">= ${alsoFor[s.id].map(esc).join(' · ')}</div>` : ''}
+          ${(() => { const r = typeof chOpenFor === 'function' && chOpenFor(s.id); return r ? `<button type="button" onclick="showView('view-home'); switchHomeTab('approvals')" class="ch-under" title="${esc((r.kind === 'Cancel' ? 'Cancellation' : 'Reschedule to ' + fmtDMY(r.new_date) + ' ' + String(r.new_start).slice(0, 5) + '–' + String(r.new_end).slice(0, 5) + ' ' + r.new_tz) + ' · waiting for the ' + r.stage + ' · Reason: ' + r.reason)}">⏳ Under approval<br><span class="font-normal">${r.kind === 'Cancel' ? 'Cancel' : '→ ' + esc(fmtDMY(r.new_date))} · ${esc(r.stage)}</span></button>` : ''; })()}</td>
         <td class="py-3 px-4">${esc(s.session_name)}</td>
         <td class="py-3 px-4 font-medium text-blue-950">${esc(mNames)}</td>
         <td class="py-3 px-4">
@@ -1293,9 +1318,12 @@ function renderSessionRows(sessions) {
         <td class="py-3 px-4 text-xs text-slate-600">${esc(s.remarks || '-')}</td>
         <td class="py-3 px-4 text-right">
           ${shared ? `<button type="button" onclick="srchOpenSession('${esc(s.batch_id)}','${esc(s.id)}')" class="px-3 py-1.5 rounded-lg border border-violet-200 bg-violet-50 hover:bg-violet-100 text-violet-900 text-xs font-semibold whitespace-nowrap" title="Shared session: edit it in the main batch">Edit in ${esc(s._main.batch_code || 'main')} →</button>` :
-          canEditActiveBatch() ? `<button type="button" onclick="startEditSession('${esc(s.id)}')" class="px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-semibold">
+          (canEditActiveBatch() ? `<button type="button" onclick="startEditSession('${esc(s.id)}')" class="px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-semibold">
             ${s.id === editingSessionId ? 'Editing…' : 'Edit'}
-          </button>` : '<span class="text-[11px] text-slate-400">View only</span>'}
+          </button>` : '') +
+          (typeof chNeedsApproval === 'function' && chNeedsApproval(s) && chCanRequest() && !isOffSession(s) && !chOpenFor(s.id)
+            ? ` <button type="button" onclick="chOpenRequest('${esc(s.id)}')" title="Reschedule or cancel: needs approval" class="px-3 py-1.5 rounded-lg border border-violet-200 bg-violet-50 hover:bg-violet-100 text-violet-900 text-xs font-semibold whitespace-nowrap">⇄ Change</button>` : '') ||
+          '<span class="text-[11px] text-slate-400">View only</span>'}
         </td>
       </tr>`;
   }).join('');
@@ -1344,6 +1372,12 @@ async function toggleSessionCompleted(sessionId, done, el) {
 
 async function updateSessionStatus(sessionId, newStatus) {
   const s = batchSessionsCache.find(x => x.id === sessionId);
+  // Confirmed / schedule-sent sessions: moving or cancelling goes through the approval line.
+  if (s && typeof chNeedsApproval === 'function' && chNeedsApproval(s) && (MOVED_STATUSES.includes(newStatus) || newStatus === 'Cancelled') && statusLabel(s.confirmation_status) !== newStatus) {
+    renderSessionRows(effectiveBatchSessions(activeBatch, [...batchSessionsCache, ...wsMainSessions], { keepOnlyFor: true }));
+    chOpenRequest(sessionId, newStatus === 'Cancelled');
+    return;
+  }
   // Moving a session needs its new date / time: open the edit form instead.
   if (MOVED_STATUSES.includes(newStatus) && s && statusLabel(s.confirmation_status) !== newStatus) {
     startEditSession(sessionId);
@@ -1389,6 +1423,15 @@ function sesMoveDir() {
   const n = sesNewStart();
   return n === null || n === sesOrig.start ? 0 : n > sesOrig.start ? 1 : -1;
 }
+// The form's change needs approval: the saved session needs it, and its slot moved or it's being cancelled.
+function sesSlotChanged() {
+  if (!sesOrig) return false;
+  const v = id => document.getElementById(id).value;
+  return v('ses-date') !== sesOrig.date || v('ses-start') !== sesOrig.time || v('ses-end') !== sesOrig.end || (v('ses-tz') || 'IST') !== sesOrig.tz;
+}
+function sesNeedsRequest() {
+  return !!(sesOrig && sesOrig.needs && (sesSlotChanged() || (document.getElementById('ses-status').value === 'Cancelled' && sesOrig.status !== 'Cancelled')));
+}
 function sesStatusProblem() {
   const st = document.getElementById('ses-status').value, dir = sesMoveDir();
   const changing = !sesOrig || st !== sesOrig.status;
@@ -1411,17 +1454,27 @@ function sesStatusSync(fromSlot) {
     const keep = sesOrig && o.value === sesOrig.status;
     o.disabled = !keep && ((o.value === 'Postponed' && dir !== 1) || (o.value === 'Preponed' && dir !== -1));
   });
-  document.getElementById('ses-cancel-wrap').classList.toggle('hidden', sel.value !== 'Cancelled');
+  const needReq = sesNeedsRequest();
+  document.getElementById('ses-cancel-wrap').classList.toggle('hidden', sel.value !== 'Cancelled' && !needReq);
+  const lab = document.querySelector('label[for="ses-cancel-reason"]');
+  if (lab) lab.textContent = sel.value === 'Cancelled' ? 'Reason for cancelling *' : 'Reason for the change *';
+  const btn = document.getElementById('ses-submit-btn');
+  if (btn && editingSessionId) btn.textContent = needReq ? (['Manager', 'SuperAdmin'].includes((currentUser || {}).role) ? 'Apply change' : 'Send for approval') : 'Save Changes';
   if (hint) {
     hint.className = 'text-[11px] text-slate-500 mt-1';
     hint.textContent = !sesOrig ? 'Postponed / Preponed: add the session first, then edit its date or time.'
       : dir === 1 ? `Moved later than ${fmtDMY(sesOrig.date)} ${sesOrig.time} ${sesOrig.tz} → Postponed. Mark Confirmed when the mentor agrees the new slot.`
       : dir === -1 ? `Moved earlier than ${fmtDMY(sesOrig.date)} ${sesOrig.time} ${sesOrig.tz} → Preponed. Mark Confirmed when the mentor agrees the new slot.`
       : 'To postpone or prepone, change the date or start time to the new slot.';
+    if (sesOrig && sesOrig.open) { hint.textContent = `⏳ A ${sesOrig.open.kind === 'Cancel' ? 'cancellation' : 'reschedule'} is waiting for approval (${sesOrig.open.stage}). You can still edit other details.`; hint.className = 'text-[11px] text-violet-800 font-semibold mt-1'; }
+    else if (needReq) { const role = (currentUser || {}).role;
+      hint.textContent += ['Coordinator', 'TeamLead'].includes(role) ? ` Needs approval: ${role === 'Coordinator' ? 'Team Lead → Manager' : 'Manager'}. The session keeps its current slot until approved.`
+        : ' This session is confirmed / its schedule was sent: your change is recorded as approved by you and sent to the Document Controller.'; }
   }
 }
 document.addEventListener('change', e => {
   const id = e.target && e.target.id;
   if (id === 'ses-date' || id === 'ses-start' || id === 'ses-tz') sesStatusSync(true);
+  else if (id === 'ses-end') sesStatusSync(false);
   else if (id === 'ses-status') sesStatusSync(false);
 });
