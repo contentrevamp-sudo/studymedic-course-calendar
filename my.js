@@ -83,10 +83,10 @@ function renderMyDashboard() {
 
   const tile = (n, label, sub, tone, target) => `
     <button type="button" ${target ? `onclick="document.getElementById('${target}').scrollIntoView({behavior:'smooth',block:'start'})"` : 'disabled'}
-      class="my-tile my-tone-${tone} text-left rounded-xl border p-4 ${target ? 'hover:shadow-md' : 'cursor-default'}">
-      <p class="text-[11px] font-bold uppercase tracking-wide opacity-80">${label}</p>
-      <p class="text-3xl font-extrabold mt-1">${n}</p>
-      <p class="text-xs mt-1 opacity-80">${sub}</p></button>`;
+      class="my-tile my-tone-${tone} text-left rounded-xl border px-3 py-2.5 ${target ? 'hover:shadow-md' : 'cursor-default'}">
+      <span class="flex items-center justify-between gap-2"><span class="text-[11px] font-bold uppercase tracking-wide opacity-80 leading-tight">${label}</span>
+        <span class="text-xl md:text-2xl font-extrabold leading-none">${n}</span></span>
+      <span class="block text-xs mt-0.5 opacity-80 truncate">${sub}</span></button>`;
 
   if (!batches.length) {
     box.innerHTML = `
