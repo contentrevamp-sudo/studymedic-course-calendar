@@ -214,5 +214,5 @@ function sbToggleCollapse() {
     else if (id === 'view-batch-workspace') sbMark('batches', 'Course Batches', 'Batch schedule');
   };
   const ea = window.enterApp;
-  if (typeof ea === 'function') window.enterApp = function () { sbInit(); ea(); };
+  if (typeof ea === 'function') window.enterApp = function () { sbInit(); return ea.apply(this, arguments); };   // return it, so later steps (router.js) can wait for sign-in to finish
 })();
