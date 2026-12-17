@@ -190,28 +190,28 @@
       <h2 id="mobile-tab-title" class="md:hidden text-lg font-bold text-slate-900 px-1">Course Batches</h2>
       <!-- 4 KPI Cards -->
       <div id="kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-        <button type="button" onclick="openKpiPanel('running')" class="kpi-card bg-white p-3.5 md:p-5 rounded-xl border border-slate-200 shadow-sm" aria-label="Confirmed sessions: show the list">
-          <span class="text-xs font-semibold uppercase text-slate-500">Confirmed Sessions</span>
-          <p id="kpi-running" class="text-2xl md:text-3xl font-bold text-slate-900 mt-2">0</p>
-          <p class="text-xs text-slate-500 mt-1">Confirmed classes from today onwards</p>
+        <button type="button" onclick="openKpiPanel('running')" class="kpi-card bg-white px-3 py-2.5 md:px-4 md:py-3 rounded-xl border border-slate-200 shadow-sm" aria-label="Confirmed sessions: show the list">
+          <span class="flex items-center justify-between gap-2"><span class="text-xs font-semibold uppercase text-slate-500">Confirmed Sessions</span>
+          <span id="kpi-running" class="text-xl md:text-2xl leading-none font-bold text-slate-900">0</span></span>
+          <p class="text-xs text-slate-500 mt-0.5 truncate">Confirmed classes from today onwards</p>
           <span class="kpi-go" aria-hidden="true">View list →</span>
         </button>
-        <button type="button" onclick="openKpiPanel('assigned')" class="kpi-card bg-white p-3.5 md:p-5 rounded-xl border border-slate-200 shadow-sm" aria-label="Assigned sessions: show the list">
-          <span class="text-xs font-semibold uppercase text-slate-500">Assigned Sessions</span>
-          <p id="kpi-assigned" class="text-2xl md:text-3xl font-bold text-slate-900 mt-2">0</p>
-          <p class="text-xs text-slate-500 mt-1">Confirmed upcoming classes with a mentor</p>
+        <button type="button" onclick="openKpiPanel('assigned')" class="kpi-card bg-white px-3 py-2.5 md:px-4 md:py-3 rounded-xl border border-slate-200 shadow-sm" aria-label="Assigned sessions: show the list">
+          <span class="flex items-center justify-between gap-2"><span class="text-xs font-semibold uppercase text-slate-500">Assigned Sessions</span>
+          <span id="kpi-assigned" class="text-xl md:text-2xl leading-none font-bold text-slate-900">0</span></span>
+          <p class="text-xs text-slate-500 mt-0.5 truncate">Confirmed upcoming classes with a mentor</p>
           <span class="kpi-go" aria-hidden="true">View list →</span>
         </button>
-        <button type="button" onclick="openKpiPanel('today')" class="kpi-card bg-white p-3.5 md:p-5 rounded-xl border border-blue-200 shadow-sm bg-blue-50/40" aria-label="Today's sessions: show the list">
-          <span class="text-xs font-semibold uppercase text-blue-800">Today's Sessions</span>
-          <p id="kpi-today" class="text-2xl md:text-3xl font-bold text-blue-950 mt-2">0</p>
-          <p class="text-xs text-blue-700 mt-1">Scheduled for today</p>
+        <button type="button" onclick="openKpiPanel('today')" class="kpi-card bg-white px-3 py-2.5 md:px-4 md:py-3 rounded-xl border border-blue-200 shadow-sm bg-blue-50/40" aria-label="Today's sessions: show the list">
+          <span class="flex items-center justify-between gap-2"><span class="text-xs font-semibold uppercase text-blue-800">Today's Sessions</span>
+          <span id="kpi-today" class="text-xl md:text-2xl leading-none font-bold text-blue-950">0</span></span>
+          <p class="text-xs text-blue-700 mt-0.5 truncate">Scheduled for today</p>
           <span class="kpi-go" aria-hidden="true">View list →</span>
         </button>
-        <button type="button" onclick="openKpiPanel('pending')" class="kpi-card bg-white p-3.5 md:p-5 rounded-xl border border-amber-200 shadow-sm bg-amber-50/40" aria-label="Pending sessions: show the list">
-          <span class="text-xs font-semibold uppercase text-amber-800">Pending / Unconfirmed</span>
-          <p id="kpi-pending" class="text-2xl md:text-3xl font-bold text-amber-900 mt-2">0</p>
-          <p class="text-xs text-amber-700 mt-1">From today: TBC mentor or unconfirmed</p>
+        <button type="button" onclick="openKpiPanel('pending')" class="kpi-card bg-white px-3 py-2.5 md:px-4 md:py-3 rounded-xl border border-amber-200 shadow-sm bg-amber-50/40" aria-label="Pending sessions: show the list">
+          <span class="flex items-center justify-between gap-2"><span class="text-xs font-semibold uppercase text-amber-800">Pending / Unconfirmed</span>
+          <span id="kpi-pending" class="text-xl md:text-2xl leading-none font-bold text-amber-900">0</span></span>
+          <p class="text-xs text-amber-700 mt-0.5 truncate">From today: TBC mentor or unconfirmed</p>
           <span class="kpi-go" aria-hidden="true">View list →</span>
         </button>
       </div>

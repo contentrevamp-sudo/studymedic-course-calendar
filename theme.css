@@ -470,9 +470,9 @@ body.theme-prime tr.club-row > td { background: rgba(139,92,246,.07); }
 #kpi-grid > .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(15, 23, 42, .08); border-color: #1e3a8a; }
 #kpi-grid > .kpi-card:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
 #kpi-grid > .kpi-card:active { transform: translateY(0); }
-#kpi-grid .kpi-go { position: absolute; top: .9rem; right: 1rem; font-size: 11px; font-weight: 600; color: #1e3a8a; opacity: 0; transition: opacity .15s; }
+#kpi-grid .kpi-go { position: absolute; bottom: .55rem; right: .9rem; font-size: 11px; font-weight: 600; color: #1e3a8a; background: inherit; padding-left: 6px; opacity: 0; transition: opacity .15s; }
 #kpi-grid > .kpi-card:hover .kpi-go, #kpi-grid > .kpi-card:focus-visible .kpi-go { opacity: 1; }
-@media (hover: none) { #kpi-grid .kpi-go { opacity: .7; } }
+#kpi-grid .kpi-go { display: none; }   /* compact cards: the hover lift shows they open a list */
 @media (max-width: 767px) { #kpi-grid .kpi-go { display: none; } }
 body.theme-prime #kpi-grid .kpi-go { color: var(--pv-accent); }
 body.theme-prime #modal-kpi .kpi-row:hover { background: rgba(255, 255, 255, .05); }
