@@ -49,6 +49,12 @@ function chMyAction(r) {
   return '';
 }
 const chWaitingForMe = () => chCache.filter(r => chMyAction(r));
+// Withdraw only while nobody else has approved it yet (Super Admin can always). Same rule in the database (026).
+function chCanWithdraw(r) {
+  if (!CH_OPEN.includes(r.stage)) return false;
+  if (chRole() === 'SuperAdmin') return true;
+  return r.requested_by === chMe() && !(r.tl_at && r.tl_by !== r.requested_by);
+}
 
 // ---------- the approval line ----------
 function chLine(r) {
@@ -104,7 +110,7 @@ function chCard(r) {
           ${act === 'approve' ? `<button type="button" onclick="chDecide('${esc(r.id)}', true)" class="ch-btn ch-btn-ok">✓ Approve</button>
             <button type="button" onclick="chDecide('${esc(r.id)}', false)" class="ch-btn ch-btn-no">✕ Reject</button>` : ''}
           ${act === 'ack' ? `<button type="button" onclick="chAck('${esc(r.id)}')" class="ch-btn ch-btn-ok">✓ Updated in tracker</button>` : ''}
-          ${CH_OPEN.includes(r.stage) && (r.requested_by === chMe() || chRole() === 'SuperAdmin') ? `<button type="button" onclick="chWithdraw('${esc(r.id)}')" class="ch-btn">Withdraw</button>` : ''}
+          ${chCanWithdraw(r) ? `<button type="button" onclick="chWithdraw('${esc(r.id)}')" class="ch-btn">Withdraw</button>` : ''}
           ${b.id ? `<button type="button" onclick="srchOpenSession('${esc(r.batch_id)}','${esc(r.session_id)}')" class="ch-btn">Open batch →</button>` : ''}
         </div>
       </div>
