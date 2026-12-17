@@ -774,3 +774,8 @@ body.theme-prime .ch-title { color: #e2e8f0; }
 body.theme-prime .ch-who, body.theme-prime .ch-note { color: #94a3b8; }
 body.theme-prime .ch-btn, body.theme-prime .ch-tab, body.theme-prime .ch-dot { background: #0f172a; color: #e2e8f0; border-color: #334155; }
 body.theme-prime .ch-tab.is-on { background: #1e40af; border-color: #1e40af; }
+.ch-strip-btn { display: flex; width: 100%; align-items: center; gap: 10px; padding: 9px 14px; border-radius: 12px; border: 1px solid #c4b5fd; background: #f5f3ff; color: #4c1d95; font-size: 13px; }
+.ch-strip-btn:hover { background: #ede9fe; }
+.ch-attn-mine { background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 10px; padding: 8px 10px; }
+body.theme-prime .ch-strip-btn { background: #1e1b4b; border-color: #4c1d95; color: #ddd6fe; }
+body.theme-prime .ch-attn-mine { background: #1e1b4b; border-color: #4c1d95; }

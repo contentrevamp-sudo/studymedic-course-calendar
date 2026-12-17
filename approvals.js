@@ -121,6 +121,7 @@ async function renderApprovalsTab() {
   if (!host) return;
   if (!chLoadedAt) host.innerHTML = '<p class="text-sm text-slate-500 p-4">Loading…</p>';
   await chLoad(true);
+  chStrip();
   const all = chCache.filter(chVisible);
   const me = chMe();
   const views = [
@@ -295,7 +296,16 @@ async function chClashCheck(sessionId, f) {
 }
 
 // ---------- sidebar badge + bell ----------
+let chSig = '';
 function chBadge() {
+  chStrip();
+  // Re-draw My Dashboard when the requests changed (it reads them for "Needs attention").
+  const sig = chCache.map(r => r.id + r.stage + (r.dc_at ? 1 : 0)).join('|');
+  if (sig !== chSig) {
+    chSig = sig;
+    const my = document.getElementById('home-tab-my');
+    if (my && !my.classList.contains('hidden') && typeof renderMyDashboard === 'function') renderMyDashboard();
+  }
   const el = document.getElementById('sb-approvals-badge');
   if (!el) return;
   const n = currentUser ? chWaitingForMe().length : 0;
@@ -341,3 +351,40 @@ function chWire() {
   };
 }
 if (typeof buildNotifications === 'function') chWire(); else window.addEventListener('load', chWire);
+
+
+// ---------- Dashboard: "Needs attention" block and the strip above the cards ----------
+// who: whose dashboard is shown; ids: their batches; all: the "Whole team" view.
+function chAttnHtml(who, ids, all) {
+  if (!chLoadedAt) return '';
+  const meView = who === chMe();
+  const mine = meView ? chWaitingForMe() : [];
+  const mineIds = new Set(mine.map(r => r.id));
+  const others = chCache.filter(r => CH_OPEN.includes(r.stage) && !mineIds.has(r.id) && (all || ids.has(r.batch_id) || r.requested_by === who));
+  const go = `onclick="switchHomeTab('approvals')"`;
+  const line = (r, verb) => { const b = chBatch(r.batch_id) || {}, s = chSession(r.session_id) || {};
+    const what = r.kind === 'Cancel' ? 'Cancel' : `→ ${fmtDMY(r.new_date)} ${String(r.new_start || '').slice(0, 5)}`;
+    return `<li><button type="button" ${go} class="text-left text-sm text-blue-800 hover:underline">${esc(verb(r))} · ${esc(b.batch_code || '')} · ${esc(s.session_no || '')} ${esc(what)}</button></li>`; };
+  const block = (title, list, hint, verb, tone) => list.length ? `
+    <div class="mb-3 last:mb-0 ${tone}"><p class="text-sm font-bold text-slate-800">${title} <span class="text-violet-700">(${list.length})</span> <span class="text-xs font-normal text-slate-500">— ${hint}</span></p>
+      <ul class="mt-1 space-y-1">${list.slice(0, 6).map(r => line(r, verb)).join('')}
+      ${list.length > 6 ? `<li><button type="button" ${go} class="text-xs text-slate-500 hover:underline">…and ${list.length - 6} more on Change Approvals</button></li>` : ''}</ul></div>` : '';
+  return block('🛂 Approvals waiting for you', mine, 'Approve or reject on Change Approvals',
+      r => chMyAction(r) === 'ack' ? 'Update tracker' : `Approve ${r.kind === 'Cancel' ? 'cancellation' : 'reschedule'}`, 'ch-attn-mine')
+    + block('⏳ Changes under approval', others, meView ? 'In your batches or asked by you' : 'In these batches',
+      r => `With ${r.stage}`, '');
+}
+
+function chStrip() {
+  const el = document.getElementById('ch-strip');
+  if (!el) return;
+  const list = currentUser && (typeof activeHomeTab === 'undefined' || activeHomeTab !== 'approvals') ? chWaitingForMe() : [];
+  if (!list.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  const appr = list.filter(r => chMyAction(r) === 'approve').length, ack = list.length - appr;
+  el.innerHTML = `<button type="button" onclick="switchHomeTab('approvals')" class="ch-strip-btn">
+    <span class="text-lg" aria-hidden="true">🛂</span>
+    <span class="flex-1 text-left"><b>${appr ? `${appr} approval${appr === 1 ? '' : 's'} waiting for you` : ''}${appr && ack ? ' · ' : ''}${ack ? `${ack} approved change${ack === 1 ? '' : 's'} to update in your tracker` : ''}</b>
+      <span class="hidden sm:inline text-violet-700"> — sessions keep their old slot until approved.</span></span>
+    <span class="font-semibold whitespace-nowrap">Review →</span></button>`;
+  el.classList.remove('hidden');
+}

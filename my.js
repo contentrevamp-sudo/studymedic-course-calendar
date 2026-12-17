@@ -88,9 +88,11 @@ function renderMyDashboard() {
         <span class="text-xl md:text-2xl font-extrabold leading-none">${n}</span></span>
       <span class="block text-xs mt-0.5 opacity-80 truncate">${sub}</span></button>`;
 
+  const apprHtml = typeof chAttnHtml === 'function' ? chAttnHtml(who, new Set(batches.map(x => x.b.id)), myIsAllView(who)) : '';
   if (!batches.length) {
     box.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-3 mb-4"><h2 class="text-lg font-bold text-slate-800">Dashboard — ${myEsc(person)}</h2>${picker}</div>
+      ${apprHtml ? `<section id="my-attention" class="bg-white rounded-xl border border-violet-200 p-4 mb-4"><h3 class="font-bold text-slate-800 mb-3">⚠️ Needs attention</h3>${apprHtml}</section>` : ''}
       <div id="my-tasks-slot"></div>
       <div id="my-assigned-slot"></div>
       <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-600">
@@ -134,13 +136,13 @@ function renderMyDashboard() {
       ['Schedule not sent yet (next 7 days)', next7.filter(s => schedStatusOf(s) === 'Not sent'), 'Open Schedule Sent'],
     ] : []),
   ].filter(([, l]) => l.length);
-  const attnHtml = attn.length ? attn.map(([t, l, hint]) => `
+  const attnHtml = apprHtml + (attn.length ? attn.map(([t, l, hint]) => `
     <div class="mb-3 last:mb-0"><p class="text-sm font-bold text-slate-800">${t} <span class="text-red-700">(${l.length})</span> <span class="text-xs font-normal text-slate-500">— ${hint}</span></p>
       <ul class="mt-1 space-y-1">${l.slice(0, 8).map(s => { const b = { batch_code: (s._codes || []).join(' + ') }; return `
         <li><button type="button" onclick="srchOpenSession('${s.batch_id}','${s.id}')" class="text-left text-sm text-blue-800 hover:underline">
           ${shortDate(s.session_date)} · ${myEsc(b.batch_code || '')} · ${myEsc(s.session_no || '')} — ${myEsc(s.session_name || '')}</button></li>`; }).join('')}
         ${l.length > 8 ? `<li class="text-xs text-slate-500">…and ${l.length - 8} more</li>` : ''}</ul></div>`).join('')
-    : '<p class="text-sm text-emerald-700 font-semibold">✓ Nothing needs attention right now.</p>';
+    : (apprHtml ? '' : '<p class="text-sm text-emerald-700 font-semibold">✓ Nothing needs attention right now.</p>'));
 
   // ---- my batches
   const filt = { active: x => ['Running', 'Upcoming'].includes(x.stage), Running: x => x.stage === 'Running', Upcoming: x => x.stage === 'Upcoming', Completed: x => x.stage === 'Completed' || x.stage === 'Dropped', all: () => true };
