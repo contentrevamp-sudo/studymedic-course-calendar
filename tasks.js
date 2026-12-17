@@ -175,7 +175,7 @@ async function renderTasksPage() {
     && (!q || [t.title, t.details, t.status_note, tkName(t.assigned_to), tkName(t.assigned_by)].join(' ').toLowerCase().includes(q))));
   const d30 = addDays(localDateStr(), -30);
   const stat = (label, n, cls, st) => `<button type="button" onclick="tkState.status='${st}'; renderTasksPage()" class="tk-kpi ${tkState.status === st ? 'is-on' : ''}">
-    <span class="md-k">${label}</span><span class="block text-3xl font-bold mt-1 ${cls}">${n}</span></button>`;
+    <span class="flex items-center justify-between gap-2"><span class="md-k">${label}</span><span class="text-xl font-bold leading-none ${cls}">${n}</span></span></button>`;
   const people = [...new Set(scoped.map(t => t.assigned_to))].sort((a, b) => tkName(a).localeCompare(tkName(b)));
   const sel = 'rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white';
   box.innerHTML = `<div class="space-y-4">
@@ -269,7 +269,7 @@ async function renderAssignedPanel() {
   const recent = mine.filter(t => t.status === 'Done' && String(t.completed_at).slice(0, 10) >= addDays(today, -14))
     .sort((a, b) => String(b.completed_at).localeCompare(String(a.completed_at)));
   const chip = (n, l, sub, cls, show) => `<button type="button" onclick="tkAsg.show='${show}'; tkAsg.age=''; renderAssignedPanel()" class="tk-kpi ${tkAsg.show === show && !tkAsg.age ? 'is-on' : ''}">
-    <span class="md-k">${l}</span><span class="block text-2xl font-bold mt-0.5 ${cls}">${n}</span><span class="block text-[11px] text-slate-500">${sub}</span></button>`;
+    <span class="flex items-center justify-between gap-2"><span class="md-k">${l}</span><span class="text-xl font-bold leading-none ${cls}">${n}</span></span><span class="block text-[11px] text-slate-500 truncate">${sub}</span></button>`;
   let list, title, empty;
   if (tkAsg.age) { const b = buckets.find(x => x.l === tkAsg.age); list = tkSort(b ? b.list : []); title = `Pending ${tkAsg.age} since assigned`; empty = 'None.'; }
   else if (tkAsg.show === 'pending') { list = tkSort(pending); title = 'All pending tasks you assigned'; empty = 'Nothing pending. 🎉'; }
@@ -298,12 +298,12 @@ async function renderAssignedPanel() {
         ${canOpenTab('tasks') ? `<button type="button" onclick="tkState.scope='byme'; tkState.status='active'; sbGo('tasks')" class="text-xs font-semibold text-blue-800 hover:underline">Open all →</button>` : ''}</span>
     </div>
     <div class="p-4 space-y-4">
-      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-2">
         ${chip(follow.length, 'Follow up now', 'need chasing', follow.length ? 'text-violet-700' : 'text-slate-900', 'follow')}
         ${chip(pending.length, 'Pending', `${pending.filter(t => t.status === 'In progress').length} in progress · ${pending.filter(t => t.status === 'Open').length} not started`, 'text-blue-800', 'pending')}
         ${chip(overdue.length, 'Overdue', 'past the due date', overdue.length ? 'text-red-700' : 'text-slate-900', 'overdue')}
         ${chip(done30.length, 'Done (30 days)', onTime === null ? 'completed' : `${onTime}% on time`, 'text-emerald-700', 'done')}
-        <div class="tk-kpi"><span class="md-k">Avg. time to finish</span><span class="block text-2xl font-bold mt-0.5 text-slate-900">${avgTook === null ? '—' : avgTook.toFixed(1)}</span><span class="block text-[11px] text-slate-500">days (last 30 days)</span></div>
+        <div class="tk-kpi"><span class="flex items-center justify-between gap-2"><span class="md-k">Avg. time to finish</span><span class="text-xl font-bold leading-none text-slate-900">${avgTook === null ? '—' : avgTook.toFixed(1)}</span></span><span class="block text-[11px] text-slate-500 truncate">days (last 30 days)</span></div>
       </div>
       <div>
         <p class="md-k mb-1.5">Pending by age <span class="normal-case font-normal text-slate-400">· days since you assigned them; click to list</span></p>
