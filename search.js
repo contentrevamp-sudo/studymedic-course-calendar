@@ -68,6 +68,7 @@ function srchBuildIndex() {
     ['Schedule Sent', 'schedule sent resend document', go('sent'), canOpenTab('sent')],
     ['Management Reports', 'management reports analytics excel pdf', go('mgmt'), canOpenTab('mgmt')],
     ['Activity Log', 'activity log history audit changes', go('activity'), canOpenTab('activity')],
+    ['Subscriptions & Renewals', 'subscriptions renewals ai tools claude chatgpt google invoices billing cards credentials', go('subs'), canOpenTab('subs')],
     ...Object.entries(typeof PLANNED_PAGES !== 'undefined' ? PLANNED_PAGES : {}).map(([k, p]) => [p.title, p.group + ' coming soon', go(k), canOpenTab(k)]),
     ['+ Create New Batch', 'create new batch add', () => openNewBatchView(), can('batches', 'create')],
     ['+ Add Mentor', 'add new mentor', () => openNewMentor(), can('mentors', 'create')],

@@ -40,6 +40,7 @@ function renderExtraTab(tab) {
   else if (tab === 'teamdir' && typeof renderTeamDirectory === 'function') renderTeamDirectory(true);
   else if (tab === 'todo' && typeof renderTodoPage === 'function') renderTodoPage();
   else if (tab === 'tasks' && typeof renderTasksPage === 'function') { tasksCache = null; renderTasksPage(); }
+  else if (tab === 'subs' && typeof renderSubsPage === 'function') renderSubsPage(true);
   else if (typeof PLANNED_PAGES !== 'undefined' && PLANNED_PAGES[tab]) renderPlannedPage(tab);
 }
 

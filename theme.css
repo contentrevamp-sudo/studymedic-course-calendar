@@ -860,3 +860,60 @@ body.sb-collapsed #sidebar .sb-ghead[aria-expanded="true"] { background: var(--s
 .sent-strip-btn { display: flex; width: 100%; align-items: center; gap: 10px; padding: 9px 14px; border-radius: 12px; border: 1px solid #fdba74; background: #fff7ed; color: #9a3412; font-size: 13px; margin-top: 6px; }
 .sent-strip-btn:hover { background: #ffedd5; }
 body.theme-prime .sent-strip-btn { background: #431407; border-color: #9a3412; color: #fed7aa; }
+
+/* ==================== Subscriptions & Renewals (subs.js) ==================== */
+.sub-kpi .md-ico { width: 34px; height: 34px; font-size: 15px; }
+.sub-rate { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font-size: 12px; font-weight: 600; color: #475569; }
+.sub-table th { text-align: left; padding: 10px 12px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #64748b; background: #f8fafc; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+.sub-table td { padding: 10px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: top; color: #334155; }
+.sub-table tbody tr:hover td { background: #f8fafc; }
+.sub-table tfoot td { padding: 10px 12px; background: #f8fafc; border-top: 1px solid #e2e8f0; }
+.sub-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid transparent; white-space: nowrap; }
+.sub-dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
+.sub-pf-claude { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+.sub-pf-gpt { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.sub-pf-google { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+.sub-pf-other, .sub-plan-other { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
+.sub-plan-pro { background: #eef2ff; color: #4338ca; border-color: #c7d2fe; }
+.sub-plan-premium { background: #faf5ff; color: #7e22ce; border-color: #e9d5ff; }
+.sub-plan-team { background: #f0fdfa; color: #0f766e; border-color: #99f6e4; }
+.sub-plan-price { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+.sub-st-active { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.sub-st-cut { background: #f1f5f9; color: #64748b; border-color: #e2e8f0; }
+.sub-st-pending { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+.sub-st-failed { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.sub-tag { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 6px; background: #eff6ff; color: #1e40af; border: 1px solid #dbeafe; font-size: 11px; font-weight: 500; }
+.sub-act { padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; border: 1px solid #e2e8f0; background: #fff; color: #334155; margin-left: 2px; }
+.sub-act:hover { background: #f1f5f9; }
+.sub-act-blue { color: #1d4ed8; border-color: #bfdbfe; background: #eff6ff; }
+.sub-act-red { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
+.sub-act-green { color: #047857; border-color: #a7f3d0; background: #ecfdf5; }
+.sub-field { padding: 8px 10px; border-radius: 8px; background: #f8fafc; border: 1px solid #f1f5f9; }
+.sub-field-k { font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #94a3b8; margin-bottom: 2px; }
+.sub-link { font-size: 11px; font-weight: 700; color: #1d4ed8; }
+.sub-link:hover { text-decoration: underline; }
+.sub-link-muted { color: #64748b; }
+
+body.theme-prime .sub-rate, body.theme-prime .sub-act { background: var(--pv-surface-2); border-color: var(--pv-border); color: var(--pv-text-2); }
+body.theme-prime .sub-act:hover { background: var(--pv-surface-3); }
+body.theme-prime .sub-table th, body.theme-prime .sub-table tfoot td { background: var(--pv-surface-2); color: var(--pv-text-4); border-color: var(--pv-border); }
+body.theme-prime .sub-table td { color: var(--pv-text-2); border-color: var(--pv-border); }
+body.theme-prime .sub-table tbody tr:hover td { background: var(--pv-surface-3); }
+body.theme-prime .sub-field { background: var(--pv-subtle); border-color: var(--pv-border); }
+body.theme-prime .sub-field-k { color: var(--pv-muted); }
+body.theme-prime .sub-link { color: var(--pv-accent-text); }
+body.theme-prime .sub-link-muted { color: var(--pv-text-4); }
+body.theme-prime .sub-tag, body.theme-prime .sub-pf-google { background: var(--pv-blue-bg); color: var(--pv-accent-text); border-color: var(--pv-blue-bd); }
+body.theme-prime .sub-pf-claude, body.theme-prime .sub-plan-price { background: var(--pv-orange-bg); color: var(--pv-orange); border-color: var(--pv-orange-bd); }
+body.theme-prime .sub-pf-gpt, body.theme-prime .sub-st-active, body.theme-prime .sub-act-green, body.theme-prime .sub-plan-team { background: var(--pv-green-bg); color: var(--pv-green); border-color: var(--pv-green-bd); }
+body.theme-prime .sub-pf-other, body.theme-prime .sub-plan-other, body.theme-prime .sub-st-cut { background: var(--pv-surface-2); color: var(--pv-text-4); border-color: var(--pv-border); }
+body.theme-prime .sub-plan-pro, body.theme-prime .sub-plan-premium { background: var(--pv-purple-bg); color: var(--pv-purple); border-color: var(--pv-purple-bd); }
+body.theme-prime .sub-st-pending { background: var(--pv-amber-bg); color: var(--pv-amber); border-color: var(--pv-amber-bd); }
+body.theme-prime .sub-st-failed, body.theme-prime .sub-act-red { background: var(--pv-red-bg); color: var(--pv-red); border-color: var(--pv-red-bd); }
+body.theme-prime .sub-act-blue { background: var(--pv-blue-bg); color: var(--pv-accent-text); border-color: var(--pv-blue-bd); }
+.sub-k-green { --sk: #059669; } .sub-k-slate { --sk: #64748b; } .sub-k-blue { --sk: #1d4ed8; } .sub-k-amber { --sk: #b45309; } .sub-k-red { --sk: #dc2626; }
+.sub-kpi .sub-kv { color: var(--sk); }
+.sub-kpi .sub-ki { color: var(--sk); background: color-mix(in srgb, var(--sk) 12%, transparent); }
+.sub-overdue { color: #dc2626; }
+body.theme-prime .sub-k-green { --sk: var(--pv-green); } body.theme-prime .sub-k-slate { --sk: var(--pv-text-3); } body.theme-prime .sub-k-blue { --sk: var(--pv-accent-text); }
+body.theme-prime .sub-k-amber { --sk: var(--pv-amber); } body.theme-prime .sub-k-red { --sk: var(--pv-red); } body.theme-prime .sub-overdue { color: var(--pv-red); }

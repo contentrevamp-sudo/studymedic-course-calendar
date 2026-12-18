@@ -50,6 +50,7 @@ function mobileApplyAccess() {
   t('msheet-sent', canOpenTab('sent'));
   t('msheet-approvals', canOpenTab('approvals'));
   t('msheet-activity', canOpenTab('activity'));
+  t('msheet-subs', canOpenTab('subs'));
   // Every phone link to a page (menu sheet and bottom bar) follows the page permission.
   document.querySelectorAll('[onclick*="mobileGo(\'"]').forEach(el => {
     const m = /mobileGo\('([a-z]+)'\)/.exec(el.getAttribute('onclick'));

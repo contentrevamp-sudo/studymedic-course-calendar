@@ -12,7 +12,7 @@ const RT_SLUGS = {
   my: 'dashboard', todo: 'my-todo', batches: 'course-batches', today: 'todays-live-classes', calendar: 'calendar',
   sent: 'schedule-sent', approvals: 'change-approvals', mentors: 'mentor-occupancy', report: 'mentor-assignment-report',
   mentordir: 'mentor-directory', teamdir: 'team-directory', tasks: 'task-assignments', streams: 'owners-key-dates',
-  mgmt: 'management-reports', activity: 'activity-log', access: 'manage-users'
+  mgmt: 'management-reports', activity: 'activity-log', access: 'manage-users', subs: 'subscriptions-and-renewals'
 };
 const rtSlugify = t => String(t || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 function rtSlug(tab) {

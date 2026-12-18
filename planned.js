@@ -12,8 +12,7 @@ const PLANNED_PAGES = {
   concerns: { title: 'Students Concern Tracker', group: 'Reports & Key Details', ico: '🎓' },
   budget: { title: 'Budget Forecast', group: 'MIS & Budget', ico: '📊' },
   opex: { title: 'Opex Management', group: 'MIS & Budget', ico: '🧾' },
-  capex: { title: 'Capex Management', group: 'MIS & Budget', ico: '🏗️' },
-  subs: { title: 'Subscriptions & Renewals', group: 'MIS & Budget', ico: '🔁' }
+  capex: { title: 'Capex Management', group: 'MIS & Budget', ico: '🏗️' }
 };
 
 (function setUpPlannedPages() {
