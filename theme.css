@@ -917,3 +917,5 @@ body.theme-prime .sub-act-blue { background: var(--pv-blue-bg); color: var(--pv-
 .sub-overdue { color: #dc2626; }
 body.theme-prime .sub-k-green { --sk: var(--pv-green); } body.theme-prime .sub-k-slate { --sk: var(--pv-text-3); } body.theme-prime .sub-k-blue { --sk: var(--pv-accent-text); }
 body.theme-prime .sub-k-amber { --sk: var(--pv-amber); } body.theme-prime .sub-k-red { --sk: var(--pv-red); } body.theme-prime .sub-overdue { color: var(--pv-red); }
+.sub-warn { color: #b45309; }
+body.theme-prime .sub-warn { color: var(--pv-amber); }

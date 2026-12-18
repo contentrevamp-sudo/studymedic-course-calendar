@@ -40,6 +40,28 @@ const subINR = n => '₹' + Number(n || 0).toLocaleString('en-IN', { minimumFrac
 const subUSD = n => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const subById = id => subState.subs.find(s => s.id === id);
 const subInvOf = id => subState.invoices.filter(i => i.subscription_id === id);
+// Plan price, and the spend it implies: amount x billing periods from the start date up to today
+// (or up to the month it was cut). Shown next to the invoices actually logged.
+const subPrice = s => s.amount == null || s.amount === '' ? '' : (s.currency === 'USD' ? subUSD(s.amount) : subINR(s.amount)) + (s.billing_cycle === 'Yearly' ? ' / year' : ' / month');
+function subEstimate(s) {
+  if (s.amount == null || s.amount === '' || !s.start_date) return null;
+  let end = localDateStr();
+  if (s.status === 'Discontinued') {
+    if (!s.discontinued_month) return null;
+    end = addDays(String(s.discontinued_month).slice(0, 10), -1);   // billed up to the day before the cut month
+  }
+  const [y, m, d] = String(s.start_date).slice(0, 10).split('-').map(Number), step = s.billing_cycle === 'Yearly' ? 12 : 1;
+  let n = 0;
+  for (let k = 0; k < 1200; k += step) {
+    const dt = new Date(Date.UTC(y, m - 1 + k, 1)); const last = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0)).getUTCDate();
+    const iso = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(d, last)).padStart(2, '0')}`;
+    if (iso > end) break; n++;
+  }
+  const amt = n * Number(s.amount);
+  return { n, usd: s.currency === 'USD' ? amt : 0, inr: s.currency === 'USD' ? 0 : amt };
+}
+const subEstAll = list => list.reduce((t, s) => { const e = subEstimate(s); if (!e) { t.missing++; return t; } return { usd: t.usd + e.usd, inr: t.inr + e.inr, missing: t.missing }; }, { usd: 0, inr: 0, missing: 0 });
+const subMoney = t => [t.usd ? subUSD(t.usd) : '', t.inr ? subINR(t.inr) : ''].filter(Boolean).join(' + ') || '₹0.00';
 const subSpend = list => list.reduce((t, i) => ({ usd: t.usd + Number(i.amount_usd || 0), inr: t.inr + Number(i.amount_inr || 0) }), { usd: 0, inr: 0 });
 const subCan = a => can('subscriptions', a);
 function subToast(msg) { if (typeof chToast === 'function') chToast(msg); }
@@ -118,6 +140,18 @@ function subSetRate(v) {
 }
 
 // ---------- KPI cards ----------
+function subSpendCard(combined, t) {
+  const e = subEstAll(subState.subs), est = e.inr + e.usd * subState.rate, gap = est - combined;
+  return `<div class="md-kpi sub-kpi sub-k-blue" title="Logged = invoices in the ledger (failed left out). Estimated = each subscription's amount × billing periods from its start date to today (or to the cut month). USD at ₹${esc(subState.rate)}.">
+    <span class="min-w-0 flex-1"><span class="md-k">Cumulative spend</span>
+      <span class="grid grid-cols-2 gap-2 mt-1">
+        <span class="min-w-0"><span class="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">Logged invoices</span><span class="sub-kv block text-xl font-bold truncate">${subINR(combined)}</span></span>
+        <span class="min-w-0"><span class="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">Estimated from plans</span><span class="block text-xl font-bold truncate text-slate-700">${subINR(est)}</span></span>
+      </span>
+      <span class="block text-xs text-slate-500 mt-1">${gap > 0.5 ? `<b class="sub-overdue">${subINR(gap)} not invoiced</b>` : gap < -0.5 ? `Invoices exceed the estimate by ${subINR(-gap)}` : 'Invoices match the estimate'}${e.missing ? ` · <span class="sub-warn">${e.missing} without amount / start date</span>` : ''}</span></span>
+    <span class="md-ico sub-ki" aria-hidden="true">₹</span></div>`;
+}
+
 function subKpis() {
   const active = subState.subs.filter(s => s.status === 'Active');
   const cut = subState.subs.length - active.length;
@@ -132,12 +166,21 @@ function subKpis() {
     <span class="md-ico sub-ki" aria-hidden="true">${ico}</span></div>`;
   return card('Active / Live', active.length, 'Running subscriptions', 'green', '✓')
     + card('Discontinued / Cut', cut, 'Historical accounts', 'slate', '⦸')
-    + card('Cumulative spend', subINR(combined), `${subINR(t.inr)} + ${subUSD(t.usd)} <span class="text-slate-400">(@ ₹${esc(subState.rate)})</span>`, 'blue', '₹')
+    + subSpendCard(combined, t)
     + card('Next renewal', next ? esc(fmtDMY(next.next_renewal)) : 'None scheduled',
       next ? `${overdue ? '<b class="sub-overdue">Overdue · </b>' : ''}${esc(next.name)}${next.card_last4 ? ` (${esc(next.card_last4)})` : ''}` : 'No active renewal date', overdue ? 'red' : 'amber', '📅');
 }
 
 // ---------- Tab 1: Overview & Accounts ----------
+function subPriceHtml(s) {
+  return subPrice(s) ? `<div class="text-xs font-semibold text-slate-800 mt-1">${esc(subPrice(s))}</div>${s.start_date ? `<div class="text-[10px] text-slate-400">since ${esc(fmtDMY(s.start_date))}</div>` : '<div class="text-[10px] sub-warn">No start date</div>'}`
+    : '<div class="text-[11px] sub-warn mt-1">No amount set</div>';
+}
+function subSpendHtml(s) {
+  const logged = subSpend(subInvOf(s.id).filter(i => i.payment_status !== 'Failed')), e = subEstimate(s);
+  return `<div title="Invoices logged"><span class="text-slate-400">Logged</span> <b class="text-slate-800">${subMoney(logged)}</b></div>
+    <div class="mt-0.5" title="${e ? `${e.n} ${s.billing_cycle === 'Yearly' ? 'year' : 'month'}${e.n === 1 ? '' : 's'} × ${esc(subPrice(s))}` : 'Set the amount and start date to estimate'}"><span class="text-slate-400">Est.</span> ${e ? `<b class="text-slate-800">${subMoney(e)}</b> <span class="text-slate-400">(${e.n}×)</span>` : '<span class="sub-warn">—</span>'}</div>`;
+}
 function subOverview() {
   const q = subState.q.trim().toLowerCase();
   const rows = subState.subs.filter(s => {
@@ -159,20 +202,21 @@ function subOverview() {
       </div>
     </div>
     <div class="overflow-x-auto"><table class="w-full text-sm sub-table">
-      <thead><tr><th>Subscription &amp; Platform</th><th>Plan / Tier</th><th>Owner &amp; Shared With</th><th>Account Email</th><th>Card Used</th><th>Status</th><th>Last Invoice / Renewal</th><th class="text-right">Actions</th></tr></thead>
+      <thead><tr><th>Subscription &amp; Platform</th><th>Plan / Price</th><th>Owner &amp; Shared With</th><th>Account Email</th><th>Card Used</th><th>Status</th><th>Last Invoice / Renewal</th><th class="text-right">Spend: logged · est.</th><th class="text-right">Actions</th></tr></thead>
       <tbody>${rows.length ? rows.map(s => `<tr>
         <td><div class="font-semibold text-slate-900">${esc(s.name)}</div><div class="mt-1">${subPlatformChip(s.platform)}</div></td>
-        <td>${subPlanChip(s.plan_type)}</td>
+        <td>${subPlanChip(s.plan_type)}${subPriceHtml(s)}</td>
         <td><div class="font-medium text-slate-800">${esc(s.owner)}</div><div class="flex flex-wrap gap-1 mt-1">${(s.shared_with || []).length ? s.shared_with.map(u => `<span class="sub-tag">${esc(u)}</span>`).join('') : '<span class="text-[11px] text-slate-400">Private</span>'}</div></td>
         <td><div class="text-xs font-mono text-slate-700">${esc(s.email || '—')}</div><div class="text-[11px] text-slate-400 mt-0.5">${esc(s.department || '')}</div></td>
         <td><div class="text-xs font-semibold text-slate-800">${esc(s.card_last4 || 'Not recorded')}</div><div class="text-[11px] text-slate-400">${esc(s.card_type || '')}</div></td>
         <td>${subStatusChip(s)}${s.status === 'Discontinued' ? `<div class="text-[10px] text-slate-400 mt-1">Cut: ${esc(subMonth(s.discontinued_month) || 'Unknown')}</div>` : ''}</td>
         <td class="text-xs"><div><span class="text-slate-400">Last:</span> ${esc(subMonth(s.last_invoice) || 'None')}</div><div class="mt-0.5"><span class="text-slate-400">Next:</span> ${s.next_renewal ? `<span class="${s.status === 'Active' && s.next_renewal < localDateStr() ? 'text-red-600 font-semibold' : ''}">${esc(fmtDMY(s.next_renewal))}</span>` : 'None'}</div></td>
+        <td class="text-right text-xs whitespace-nowrap">${subSpendHtml(s)}</td>
         <td class="text-right whitespace-nowrap">${ed ? `<button type="button" onclick="subOpenEdit('${esc(s.id)}')" class="sub-act">Edit</button>
           <button type="button" onclick="subOpenInvoice('${esc(s.id)}')" class="sub-act sub-act-blue">+ Inv</button>
           ${s.status === 'Active' ? `<button type="button" onclick="subOpenCut('${esc(s.id)}')" class="sub-act sub-act-red">Cut</button>` : `<button type="button" onclick="subRestore('${esc(s.id)}')" class="sub-act sub-act-green">Restore</button>`}` : (subCan('delete') ? '' : '<span class="text-[11px] text-slate-400">View only</span>')}
           ${subCan('delete') ? `<button type="button" onclick="subOpenDelete('${esc(s.id)}')" class="sub-act sub-act-red" title="Delete this subscription" aria-label="Delete ${esc(s.name)}">🗑</button>` : ''}</td>
-      </tr>`).join('') : '<tr><td colspan="8" class="p-8 text-center text-slate-500">No subscriptions match these filters.</td></tr>'}</tbody>
+      </tr>`).join('') : '<tr><td colspan="9" class="p-8 text-center text-slate-500">No subscriptions match these filters.</td></tr>'}</tbody>
     </table></div></div>`;
 }
 
@@ -302,16 +346,16 @@ function subCutHistory() {
     <div class="p-4 border-b border-slate-100"><h3 class="text-base font-bold text-slate-900">Discontinued / cut subscriptions</h3>
       <p class="text-xs text-slate-500">When each account was cut and how much was spent on it (from its logged invoices).</p></div>
     <div class="overflow-x-auto"><table class="w-full text-sm sub-table">
-      <thead><tr><th>Subscription &amp; Platform</th><th>Plan / Tier</th><th>Owner &amp; Email</th><th>Discontinued Month</th><th>Last Card Used</th><th class="text-right">Cumulative Spend</th><th class="text-right">Action</th></tr></thead>
+      <thead><tr><th>Subscription &amp; Platform</th><th>Plan / Price</th><th>Owner &amp; Email</th><th>Discontinued Month</th><th>Last Card Used</th><th class="text-right">Spend: logged · est.</th><th class="text-right">Action</th></tr></thead>
       <tbody>${rows.length ? rows.map(s => { const t = subSpend(subInvOf(s.id).filter(i => i.payment_status !== 'Failed'));
         const parts = [t.usd ? subUSD(t.usd) : '', t.inr ? subINR(t.inr) : ''].filter(Boolean);
         return `<tr>
         <td><div class="font-semibold text-slate-900">${esc(s.name)}</div><div class="mt-1">${subPlatformChip(s.platform)}</div></td>
-        <td>${subPlanChip(s.plan_type)}</td>
+        <td>${subPlanChip(s.plan_type)}${subPriceHtml(s)}</td>
         <td><div class="font-medium text-slate-800">${esc(s.owner)}</div><div class="text-xs font-mono text-slate-500">${esc(s.email || '')}</div></td>
         <td><span class="sub-chip sub-st-failed">${esc(subMonth(s.discontinued_month) || 'Unknown')}</span></td>
         <td class="text-xs font-medium">${esc(s.card_last4 || 'Not recorded')}</td>
-        <td class="text-right font-semibold">${parts.length ? parts.join(' + ') : '₹0.00'}</td>
+        <td class="text-right text-xs whitespace-nowrap">${subSpendHtml(s)}</td>
         <td class="text-right whitespace-nowrap">${subCan('edit') ? `<button type="button" onclick="subRestore('${esc(s.id)}')" class="sub-act sub-act-green">Reactivate</button>` : ''}
           ${subCan('delete') ? `<button type="button" onclick="subOpenDelete('${esc(s.id)}')" class="sub-act sub-act-red" title="Delete this subscription" aria-label="Delete ${esc(s.name)}">🗑</button>` : ''}</td></tr>`; }).join('')
         : '<tr><td colspan="7" class="p-8 text-center text-slate-500">No discontinued subscriptions.</td></tr>'}</tbody>
@@ -367,6 +411,13 @@ function subOpenEdit(id) {
       <div><label class="${subLbl}" for="sf-email">Account email / username</label><input id="sf-email" type="text" value="${esc(s ? s.email || '' : '')}" placeholder="name@studymedic.com" class="${subInp}"></div>
       ${pwBox}
       <div class="sm:col-span-2"><label class="${subLbl}" for="sf-shared">Shared with <span class="font-normal text-slate-500">(comma-separated)</span></label><input id="sf-shared" value="${esc(s ? (s.shared_with || []).join(', ') : '')}" placeholder="e.g., Planning Team, Athul, Cimy" class="${subInp}"></div>
+      <div class="sm:col-span-2 grid grid-cols-3 gap-3 p-3 rounded-lg border border-blue-100 bg-blue-50/40">
+        <div><label class="${subLbl}" for="sf-amount">Subscription amount</label><input id="sf-amount" type="number" step="0.01" min="0" value="${esc(s && s.amount != null ? s.amount : '')}" placeholder="e.g., 1950" class="${subInp}"></div>
+        <div><label class="${subLbl}" for="sf-cur">Currency</label><select id="sf-cur" class="${subInp}">${[['INR', '₹ INR'], ['USD', '$ USD']].map(([v, l]) => `<option value="${v}" ${(s ? s.currency : 'INR') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div><label class="${subLbl}" for="sf-cycle">Billing cycle</label><select id="sf-cycle" class="${subInp}">${['Monthly', 'Yearly'].map(v => `<option ${(s ? s.billing_cycle : 'Monthly') === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+        <div class="col-span-3 sm:col-span-1"><label class="${subLbl}" for="sf-start">Start date (first billing)</label><input id="sf-start" type="date" value="${esc(s ? s.start_date || '' : '')}" class="${subInp}"></div>
+        <p class="col-span-3 sm:col-span-2 self-end text-[11px] text-slate-500">Used for the estimated spend (amount × billing periods since the start date) and to fill in new invoices.</p>
+      </div>
       <div><label class="${subLbl}" for="sf-ctype">Card type</label><select id="sf-ctype" class="${subInp}">${SUB_CARD_TYPES.map(v => `<option ${(s ? s.card_type : 'Credit Card') === v ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
       <div><label class="${subLbl}" for="sf-card">Card network / last 4</label><input id="sf-card" value="${esc(s ? s.card_last4 || '' : '')}" maxlength="30" placeholder="e.g., Visa-2001 (never the full number)" class="${subInp}"></div>
       <div><label class="${subLbl}" for="sf-renew">Next renewal date</label><input id="sf-renew" type="date" value="${esc(s ? s.next_renewal || '' : '')}" class="${subInp}"></div>
@@ -381,6 +432,7 @@ async function subSaveEdit(id) {
   const rec = { name: v('sf-name').trim(), platform: v('sf-platform'), status, plan_type: plan, owner: v('sf-owner').trim(), department: v('sf-dept').trim() || 'Operations',
     email: v('sf-email').trim() || null, shared_with: v('sf-shared').split(',').map(x => x.trim()).filter(Boolean), card_type: v('sf-ctype'),
     card_last4: v('sf-card').trim() || null, next_renewal: v('sf-renew') || null,
+    amount: v('sf-amount') === '' ? null : Math.max(0, parseFloat(v('sf-amount')) || 0), currency: v('sf-cur') || 'INR', billing_cycle: v('sf-cycle') || 'Monthly', start_date: v('sf-start') || null,
     discontinued_month: status === 'Discontinued' && v('sf-cut') ? `${v('sf-cut')}-01` : null };
   if (/\d{7,}/.test(rec.card_last4 || '')) return subErr('Only the card network and last 4 digits can be saved (e.g. Visa-2001), never the full card number.');
   document.getElementById('sub-m-save').disabled = true;
@@ -398,18 +450,29 @@ function subOpenInvoice(id) {
   const s = id ? subById(id) : subState.subs.find(x => x.status === 'Active') || subState.subs[0];
   const today = localDateStr();
   subModal('Log monthly invoice', `
-    <div><label class="${subLbl}" for="if-sub">Subscription account *</label><select id="if-sub" class="${subInp}" onchange="const x = subById(this.value); document.getElementById('if-card').value = (x && x.card_last4) || ''">
+    <div><label class="${subLbl}" for="if-sub">Subscription account *</label><select id="if-sub" class="${subInp}" onchange="subInvFill(this.value)">
       ${subState.subs.map(x => `<option value="${esc(x.id)}" ${x.id === s.id ? 'selected' : ''}>${esc(x.name)}${x.status === 'Discontinued' ? ' (discontinued)' : ''}</option>`).join('')}</select></div>
     <div class="grid grid-cols-2 gap-3">
       <div><label class="${subLbl}" for="if-month">Billing month *</label><input id="if-month" type="month" required value="${today.slice(0, 7)}" class="${subInp}"></div>
       <div><label class="${subLbl}" for="if-no">Invoice # *</label><input id="if-no" required placeholder="e.g., INV-CL-005" class="${subInp}"></div>
       <div><label class="${subLbl}" for="if-date">Invoice date *</label><input id="if-date" type="date" required value="${today}" class="${subInp}"></div>
       <div><label class="${subLbl}" for="if-status">Status</label><select id="if-status" class="${subInp}">${['Paid', 'Pending', 'Failed'].map(x => `<option>${x}</option>`).join('')}</select></div>
-      <div><label class="${subLbl}" for="if-usd">USD amount ($)</label><input id="if-usd" type="number" step="0.01" min="0" value="0" class="${subInp}"></div>
-      <div><label class="${subLbl}" for="if-inr">INR amount (₹)</label><input id="if-inr" type="number" step="0.01" min="0" value="0" class="${subInp}"></div>
+      <div><label class="${subLbl}" for="if-usd">USD amount ($)</label><input id="if-usd" type="number" step="0.01" min="0" value="${s.currency === 'USD' && s.amount != null ? esc(s.amount) : 0}" class="${subInp}"></div>
+      <div><label class="${subLbl}" for="if-inr">INR amount (₹)</label><input id="if-inr" type="number" step="0.01" min="0" value="${s.currency !== 'USD' && s.amount != null ? esc(s.amount) : 0}" class="${subInp}"></div>
     </div>
     <div><label class="${subLbl}" for="if-card">Card used</label><input id="if-card" value="${esc(s.card_last4 || '')}" placeholder="e.g., Visa-2001" class="${subInp}"></div>
-    <p class="text-[11px] text-slate-500">Saving updates the subscription's last invoice month and card.</p>`, 'subSaveInvoice()', 'Save invoice');
+    <p id="if-hint" class="text-[11px] text-slate-500">${subInvHint(s)}</p>`, 'subSaveInvoice()', 'Save invoice');
+}
+function subInvHint(s) {
+  return (subPrice(s) ? `Amount filled from the plan price (${esc(subPrice(s))}); change it if this invoice differs. ` : 'This subscription has no amount set (Edit to add one). ')
+    + "Saving updates the subscription's last invoice month and card.";
+}
+function subInvFill(id) {
+  const x = subById(id); if (!x) return;
+  document.getElementById('if-card').value = x.card_last4 || '';
+  document.getElementById('if-usd').value = x.currency === 'USD' && x.amount != null ? x.amount : 0;
+  document.getElementById('if-inr').value = x.currency !== 'USD' && x.amount != null ? x.amount : 0;
+  document.getElementById('if-hint').textContent = subInvHint(x).replace(/&amp;/g, '&');
 }
 async function subSaveInvoice() {
   const v = x => document.getElementById(x).value;
