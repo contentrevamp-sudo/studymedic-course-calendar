@@ -132,7 +132,7 @@ function renderMyDashboard() {
     ['Mentor not confirmed (next 7 days)', unconf7, 'Confirm with the mentor'],
     ['Past sessions still not updated', notUpdated, 'Mark Confirmed, Postponed or Cancelled'],
     ...(typeof canMarkSent === 'function' && canMarkSent() ? [
-      ['Rescheduled — send the schedule again', live.filter(s => s.session_date >= today && schedStatusOf(s) === 'Resend needed'), 'Open Schedule Sent'],
+      ['Changed after sending — send the schedule again', live.filter(s => s.session_date >= today && schedStatusOf(s) === 'Resend needed'), 'Open Schedule Sent'],
       ['Schedule not sent yet (next 7 days)', next7.filter(s => schedStatusOf(s) === 'Not sent'), 'Open Schedule Sent'],
     ] : []),
   ].filter(([, l]) => l.length);

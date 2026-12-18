@@ -857,3 +857,6 @@ body.sb-collapsed #sidebar .sb-ghead[aria-expanded="true"] { background: var(--s
 .sb-fly .sb-item.is-active::before { display: none; }
 .sb-fly .sb-item.is-active .sb-ico { color: #fff; }
 @media (prefers-reduced-motion: reduce) { #sidebar .sb-item, #sidebar .sb-ghead, #sidebar .sb-gbody, #sidebar .sb-chev { transition: none; } }
+.sent-strip-btn { display: flex; width: 100%; align-items: center; gap: 10px; padding: 9px 14px; border-radius: 12px; border: 1px solid #fdba74; background: #fff7ed; color: #9a3412; font-size: 13px; margin-top: 6px; }
+.sent-strip-btn:hover { background: #ffedd5; }
+body.theme-prime .sent-strip-btn { background: #431407; border-color: #9a3412; color: #fed7aa; }
