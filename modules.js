@@ -271,7 +271,14 @@ async function calOpenSession(batchId, sessionId) {
 }
 
 // ==================== 2. MENTOR ASSIGNMENT REPORT ====================
-const repState = { preset: 'next30', from: null, to: null, course: 'ALL', gap: 30, perDay: 3, weekHours: '', view: 'all', search: '' };
+const repState = { preset: 'next30', from: null, to: null, course: 'ALL', stream: '', gap: 30, perDay: 3, weekHours: '', view: 'all', search: '' };
+// Streams of a course, from the mentors mapped to it (for the report's Stream filter).
+function repStreamsOf(course) {
+  if (!course || course === 'ALL') return [];
+  const set = new Set();
+  allMentorsCache.forEach(m => { const cs = extractMentorCourseStream(m); if (cs.course === course && cs.stream && cs.stream !== '-') set.add(cs.stream); });
+  return [...set].sort((a, b) => a.localeCompare(b));
+}
 
 function reportRange() {
   const today = localDateStr();
@@ -317,6 +324,7 @@ function buildMentorReport() {
   const rows = [];
   doctors.forEach(d => {
     if (repState.course !== 'ALL' && !d.courses.has(repState.course)) return;
+    if (repState.course !== 'ALL' && repState.stream && !d.streams.has(`${repState.course} / ${repState.stream}`)) return;
     const list = (perDoc.get(d.key) || []).map(s => {
       const [a, b] = sessionUtcRange(s.session_date, s.start_time, s.end_time, s.timezone);
       return { s, a, b, batch: batchById(s.batch_id) || {} };
@@ -409,8 +417,14 @@ function renderMentorReport() {
             <input type="date" value="${rep.to}" onchange="repState.to=this.value; renderMentorReport()" class="rounded-lg border border-slate-300 px-2 py-1 text-xs" /></div>` : ''}
           <div>
             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Course</label>
-            <select onchange="repState.course=this.value; renderMentorReport()" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white">
+            <select onchange="repState.course=this.value; repState.stream=''; renderMentorReport()" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white">
               <option value="ALL">All courses</option>${courses.map(c => `<option value="${esc(c)}" ${c === repState.course ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Stream</label>
+            <select onchange="repState.stream=this.value; renderMentorReport()" ${repState.course === 'ALL' ? 'disabled title="Choose a course first"' : ''} class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs bg-white disabled:opacity-60 max-w-[220px]">
+              <option value="">${repState.course === 'ALL' ? 'Choose a course first' : 'All streams'}</option>${repStreamsOf(repState.course).map(st => `<option value="${esc(st)}" ${st === repState.stream ? 'selected' : ''}>${esc(st)}</option>`).join('')}
             </select>
           </div>
           <div>
@@ -427,7 +441,7 @@ function renderMentorReport() {
           </div>
 ${can('mentor_report', 'export') ? `<button type="button" onclick="exportMentorReport()" class="ml-auto px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Download CSV</button>` : ''}
         </div>
-        <p class="text-xs text-slate-500">Showing <b>${esc(niceDate(rep.from))}</b> to <b>${esc(niceDate(rep.to))}</b>. Counts every session that has a mentor assigned, across all courses. Cancelled sessions and sessions marked TBC are left out. Times in different timezones are compared correctly.</p>
+        <p class="text-xs text-slate-500">Showing <b>${esc(niceDate(rep.from))}</b> to <b>${esc(niceDate(rep.to))}</b>. Course and stream choose the mentors mapped to them; each mentor's hours still count every session they have, across all courses. Cancelled sessions and sessions marked TBC are left out. Times in different timezones are compared correctly.</p>
       </div>
 
       <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
