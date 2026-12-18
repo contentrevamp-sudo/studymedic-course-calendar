@@ -11,7 +11,13 @@ const MD_ICO_MAIL = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none"
 const MD_ICO_TEL = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>';
 const MD_STATUS_ORDER = ['Active', 'Hold', 'Leave', 'Inactive'];
 const MD_STATUS_COLOR = { Active: '#10b981', Hold: '#f59e0b', Leave: '#3b82f6', Inactive: '#94a3b8' };
-const mdState = { q: '', course: '', stream: '', desig: '', status: '', sort: 'name', dir: 1, page: 1, per: 25, open: new Set() };
+const mdState = { q: '', course: '', stream: '', desig: '', status: '', load: '', sort: 'name', dir: 1, page: 1, per: 25, open: new Set() };
+// Weekly workload (moved here from Mentor Occupancy, 18 Dec 2026): hours booked this week vs the mentor's weekly maximum.
+const MD_LOADS = [['near', 'Near or over weekly limit (80%+)'], ['over', 'Over weekly limit'], ['free', 'Free this week (0 h)']];
+function mdLoadOf(m) {
+  const pct = m.hours ? m.weekHrs / m.hours : 0;
+  return m.weekHrs > m.hours ? 'over' : pct >= 0.8 ? 'near' : m.weekHrs === 0 ? 'free' : 'ok';
+}
 
 const mdTitle = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase().replace(/(^|[\s.(–-])\S/g, c => c.toUpperCase());
 // One entry per mentor (mentor_code) with all their stream rows.
@@ -35,6 +41,12 @@ function mdMentors() {
       hours: Math.max(...rows.map(r => Number(r.weekly_max_hours) || 0)) || 15,
       added: rows.map(r => r.created_at).filter(Boolean).sort()[0] || ''
     };
+  }).map(m => {
+    // Booked this week (Mon–Sun): live sessions with this mentor (not cancelled, not mentor TBC).
+    const [ws, we] = currentWeekRange();
+    m.weekHrs = (allSessionsCache || []).filter(s => !isOffSession(s) && !s.is_tbc && (s.mentor_ids || []).some(id => m.ids.has(id))
+      && s.session_date >= ws && s.session_date <= we).reduce((n, s) => n + sessionHours(s), 0);
+    return m;
   });
 }
 function mdSessions(m) {
@@ -48,10 +60,12 @@ function mdFiltered(all) {
     if (mdState.status && mdBucket(m.status) !== mdState.status) return false;
     if (mdState.course && !m.pairs.some(p => p.course === mdState.course && (!mdState.stream || p.stream === mdState.stream))) return false;
     if (mdState.desig && !m.desigs.includes(mdState.desig)) return false;
+    if (mdState.load === 'near' && !['near', 'over'].includes(mdLoadOf(m))) return false;
+    if (mdState.load && mdState.load !== 'near' && mdLoadOf(m) !== mdState.load) return false;
     if (q && ![m.name, m.code, m.email, m.phone, ...m.courses, ...m.pairs.map(p => p.stream)].join(' ').toLowerCase().includes(q)) return false;
     return true;
   });
-  const key = { name: m => normName(m.name), code: m => m.code, course: m => m.courses.join(','), desig: m => m.desigs[0] || '', status: m => MD_STATUS_ORDER.indexOf(mdBucket(m.status)) }[mdState.sort];
+  const key = { name: m => normName(m.name), code: m => m.code, course: m => m.courses.join(','), desig: m => m.desigs[0] || '', status: m => MD_STATUS_ORDER.indexOf(mdBucket(m.status)), week: m => (m.hours ? m.weekHrs / m.hours : 0) }[mdState.sort];
   return list.sort((a, b) => (key(a) > key(b) ? 1 : key(a) < key(b) ? -1 : 0) * mdState.dir || normName(a.name).localeCompare(normName(b.name)));
 }
 
@@ -69,7 +83,9 @@ function renderMentorDirectory() {
   mdState.page = Math.min(mdState.page, pages);
   const shown = rows.slice((mdState.page - 1) * mdState.per, mdState.page * mdState.per);
   const sel = 'rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white min-w-0';
-  const filtersOn = mdState.q || mdState.course || mdState.desig || mdState.status;
+  const filtersOn = mdState.q || mdState.course || mdState.desig || mdState.status || mdState.load;
+  const nOver = all.filter(m => mdBucket(m.status) === 'Active' && mdLoadOf(m) === 'over').length;
+  const nNear = all.filter(m => mdBucket(m.status) === 'Active' && mdLoadOf(m) === 'near').length;
   const kpi = (label, v, sub, color, ico, click) => `
     <button type="button" ${click ? `onclick="${click}"` : 'disabled'} class="md-kpi text-left ${click ? 'hover:shadow-md' : ''}">
       <span><span class="md-k">${label}</span><span class="block text-3xl font-bold mt-1" style="color:${color}">${v}</span><span class="block text-xs text-slate-500 mt-1">${sub}</span></span>
@@ -78,8 +94,11 @@ function renderMentorDirectory() {
   <div class="space-y-4 md-page">
     <div class="flex flex-wrap items-end justify-between gap-2">
       <div><h2 class="text-xl font-bold text-slate-900">Mentor Directory</h2>
-        <p class="text-sm text-slate-500">Every mentor with contacts, the courses and streams they teach, and their teaching activity.</p></div>
+        <p class="text-sm text-slate-500">Every mentor with contacts, the courses and streams they teach, their teaching activity and this week's workload.</p></div>
+      ${can('mentors', 'create') && typeof openNewMentor === 'function' ? '<button type="button" onclick="openNewMentor()" class="md-noprint px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold">+ Add New Mentor</button>' : ''}
     </div>
+    ${nOver || nNear ? `<button type="button" onclick="mdSet({load:'near'})" class="md-noprint w-full text-left rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 hover:bg-amber-100">
+      ⚠ <b>${nOver ? `${nOver} mentor${nOver === 1 ? ' is' : 's are'} over their weekly limit` : ''}${nOver && nNear ? ' · ' : ''}${nNear ? `${nNear} near the limit (80%+)` : ''}</b> this week — <span class="underline">show them</span></button>` : ''}
     <div class="grid grid-cols-2 xl:grid-cols-6 gap-3">
       ${kpi('Total mentors', all.length, filtersOn ? `${rows.length} match the filters` : `${all.reduce((n, m) => n + m.pairs.length, 0)} course/stream assignments`, '#1d4ed8', '👥', `mdSet({status:''})`)}
       ${kpi('Active', count('Active'), 'Teaching now', '#059669', '✓', `mdSet({status:'Active'})`)}
@@ -92,12 +111,13 @@ function renderMentorDirectory() {
         <p class="text-sm font-bold text-slate-900">Search &amp; filter <span class="ml-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-800">${rows.length} match${rows.length === 1 ? '' : 'es'}</span></p>
         ${filtersOn ? '<button type="button" onclick="mdReset()" class="text-xs font-semibold text-slate-600 hover:text-slate-900">Reset filters</button>' : ''}
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
         <input id="md-q" type="search" value="${esc(mdState.q)}" placeholder="Search name, code, email, phone…" class="${sel}" oninput="mdState.q=this.value; mdState.page=1; mdRenderKeepFocus()" aria-label="Search mentors">
         <select class="${sel}" onchange="mdSet({course:this.value, stream:''})" aria-label="Course"><option value="">All courses (${courses.length})</option>${courses.map(c => `<option ${mdState.course === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
         <select class="${sel}" onchange="mdSet({stream:this.value})" ${mdState.course ? '' : 'disabled title="Choose a course first"'} aria-label="Stream"><option value="">${mdState.course ? 'All streams' : 'Choose a course first'}</option>${streams.map(c => `<option ${mdState.stream === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
         <select class="${sel}" onchange="mdSet({desig:this.value})" aria-label="Designation"><option value="">All designations</option>${desigs.map(c => `<option ${mdState.desig === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
         <select class="${sel}" onchange="mdSet({status:this.value})" aria-label="Status"><option value="">All statuses</option>${MD_STATUS_ORDER.map(c => `<option value="${c}" ${mdState.status === c ? 'selected' : ''}>${esc(mentorStatusLabel(c))}</option>`).join('')}</select>
+        <select class="${sel}" onchange="mdSet({load:this.value})" aria-label="This week's workload"><option value="">Any workload this week</option>${MD_LOADS.map(([v, l]) => `<option value="${v}" ${mdState.load === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
       </div>
     </div>
     <div class="flex flex-wrap items-center justify-between gap-2 md-noprint">
@@ -112,8 +132,9 @@ function renderMentorDirectory() {
       <div class="overflow-x-auto"><table class="w-full text-sm md-table">
         <thead><tr><th class="w-8"></th>${[['name', 'Mentor'], ['course', 'Courses'], ['desig', 'Designation'], ['status', 'Status']].map(([k, l]) =>
           `<th><button type="button" onclick="mdSort('${k}')" class="inline-flex items-center gap-1 uppercase">${l}<span class="text-slate-400">${mdState.sort === k ? (mdState.dir > 0 ? '▲' : '▼') : ''}</span></button></th>`).join('')}
+          <th><button type="button" onclick="mdSort('week')" class="inline-flex items-center gap-1 uppercase" title="Hours booked this week (Mon–Sun) out of the mentor's weekly maximum">This week<span class="text-slate-400">${mdState.sort === 'week' ? (mdState.dir > 0 ? '▲' : '▼') : ''}</span></button></th>
           <th>Next 30 days</th><th>Contacts</th></tr></thead>
-        <tbody>${shown.length ? shown.map(mdRow).join('') : '<tr><td colspan="7" class="p-8 text-center text-slate-500">No mentors match these filters.</td></tr>'}</tbody>
+        <tbody>${shown.length ? shown.map(mdRow).join('') : '<tr><td colspan="8" class="p-8 text-center text-slate-500">No mentors match these filters.</td></tr>'}</tbody>
       </table></div>
       <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-t border-slate-200 text-sm text-slate-600">
         <span>${rows.length ? `${(mdState.page - 1) * mdState.per + 1}–${Math.min(mdState.page * mdState.per, rows.length)} of ${rows.length}` : '0 mentors'}</span>
@@ -163,13 +184,14 @@ function mdRow(m) {
       <td><div class="flex flex-wrap gap-1">${m.courses.slice(0, 3).map(c => `<span class="md-chip">${esc(c)}</span>`).join('')}${m.courses.length > 3 ? `<span class="md-chip is-more" title="${esc(m.courses.slice(3).join(', '))}">+${m.courses.length - 3}</span>` : ''}</div></td>
       <td class="text-slate-700">${esc(m.desigs.join(', '))}</td>
       <td>${mentorStatusChip(m.status)}</td>
+      <td>${mdWeekCell(m)}</td>
       <td class="${next30 ? 'font-semibold text-slate-900' : 'text-slate-400'}">${next30 ? `${next30} session${next30 === 1 ? '' : 's'}` : '—'}</td>
       <td onclick="event.stopPropagation()"><div class="flex gap-1.5">
         ${m.email ? `<a class="md-contact" href="mailto:${esc(m.email)}" title="${esc(m.email)}" aria-label="Email ${esc(m.name)}">${MD_ICO_MAIL}</a>` : `<span class="md-contact is-off" title="No email">${MD_ICO_MAIL}</span>`}
         ${tel ? `<a class="md-contact" href="tel:${esc(tel)}" title="${esc(m.phone)}" aria-label="Call ${esc(m.name)}">${MD_ICO_TEL}</a>` : `<span class="md-contact is-off" title="No phone">${MD_ICO_TEL}</span>`}
         ${m.phone && tel.replace('+', '').length >= 10 ? `<a class="md-contact is-wa" href="https://wa.me/${esc(tel.replace('+', ''))}" target="_blank" rel="noopener" title="WhatsApp ${esc(m.phone)}" aria-label="WhatsApp ${esc(m.name)}">W</a>` : ''}
       </div></td></tr>
-    ${open ? `<tr class="md-detail"><td colspan="7">${mdDetail(m, ses)}</td></tr>` : ''}`;
+    ${open ? `<tr class="md-detail"><td colspan="8">${mdDetail(m, ses)}</td></tr>` : ''}`;
 }
 
 function mdDetail(m, ses) {
@@ -227,7 +249,16 @@ function mdSet(patch, keepPage) {
   if (!keepPage && !('page' in patch)) mdState.page = 1;
   renderMentorDirectory();
 }
-function mdReset() { Object.assign(mdState, { q: '', course: '', stream: '', desig: '', status: '', page: 1 }); renderMentorDirectory(); }
+function mdReset() { Object.assign(mdState, { q: '', course: '', stream: '', desig: '', status: '', load: '', page: 1 }); renderMentorDirectory(); }
+// "6 / 15 h" with a small bar: red over the limit, amber at 80%+.
+function mdWeekCell(m) {
+  const fmtH = h => (Math.round(h * 10) / 10).toString().replace(/\.0$/, '');
+  const pct = m.hours ? Math.min(100, Math.round(m.weekHrs / m.hours * 100)) : 0;
+  const ld = mdLoadOf(m), col = ld === 'over' ? '#dc2626' : ld === 'near' ? '#d97706' : '#059669';
+  return `<div class="min-w-[86px]" title="${fmtH(m.weekHrs)} of ${fmtH(m.hours)} hours booked this week · ${fmtH(Math.max(0, m.hours - m.weekHrs))} h free">
+    <span class="text-xs font-semibold ${ld === 'over' ? 'text-red-700' : ld === 'near' ? 'text-amber-800' : 'text-slate-700'}">${fmtH(m.weekHrs)} / ${fmtH(m.hours)} h</span>
+    <div class="h-1.5 mt-1 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full" style="width:${pct}%;background:${col}"></div></div></div>`;
+}
 function mdSort(k) { if (mdState.sort === k) mdState.dir *= -1; else { mdState.sort = k; mdState.dir = 1; } renderMentorDirectory(); }
 function mdToggle(code) { if (mdState.open.has(code)) mdState.open.delete(code); else mdState.open.add(code); renderMentorDirectory(); }
 let __mdT = null;

@@ -56,8 +56,7 @@ function srchBuildIndex() {
   const go = (tab) => () => { showView('view-home'); switchHomeTab(tab); };
   [
     ['Course Batches', 'batches dashboard list running upcoming completed dropped', go('batches'), canOpenTab('batches')],
-    ['Mentors', 'mentor list doctors faculty', go('mentors'), canOpenTab('mentors')],
-    ['Mentor Directory', 'mentor directory contacts email phone list', go('mentordir'), canOpenTab('mentordir')],
+    ['Mentor Directory', 'mentor directory contacts email phone list doctors faculty occupancy availability workload hours', go('mentordir'), canOpenTab('mentordir')],
     ['My To-Do', 'my todo to-do list personal tasks checklist', go('todo'), canOpenTab('todo')],
     ['Team Directory', 'team directory staff members contacts roster', go('teamdir'), canOpenTab('teamdir')],
     ['Task Assignments', 'tasks todo assigned work', go('tasks'), canOpenTab('tasks')],

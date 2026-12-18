@@ -14,7 +14,7 @@ const SB_STATE_KEY = 'sm_sidebar_state';   // 'collapsed' | 'expanded' (default:
 
 const SB_TITLES = {
   my: ['Course Calendar', 'Dashboard'], todo: ['Course Calendar', 'My To-Do'], batches: ['Course Management', 'Course Batches'], today: ['Course Management', "Today's Live Classes"],
-  calendar: ['Course Management', 'Calendar'], access: ['Admin', 'User & Access Management'], mentordir: ['Mentor Hub', 'Mentor Directory'], teamdir: ['Team Management', 'Team Directory'], tasks: ['Team Management', 'Task Assignments'], mentors: ['Mentor Hub', 'Mentor Occupancy & Availability'],
+  calendar: ['Course Management', 'Calendar'], access: ['Admin', 'User & Access Management'], mentordir: ['Mentor Hub', 'Mentor Directory'], teamdir: ['Team Management', 'Team Directory'], tasks: ['Team Management', 'Task Assignments'], mentors: ['Mentor Hub', 'Mentor Directory'],
   report: ['Mentor Hub', 'Mentor Assignment Report'], streams: ['Reports & Key Details', 'Owners & Key Dates'],
   mgmt: ['Reports & Key Details', 'Management Reports'], activity: ['Admin', 'Activity Log'], sent: ['Course Management', 'Schedule Sent'], approvals: ['Course Management', 'Change Approvals']
 };
@@ -29,6 +29,7 @@ function sbGo(tab) {
 }
 
 function sbMark(tab, crumb, title) {
+  if (tab === 'mentors') tab = 'mentordir';   // Mentor Occupancy merged into Mentor Directory
   document.querySelectorAll('#sidebar [data-sbtab]').forEach(b => {
     const on = b.dataset.sbtab === tab;
     b.classList.toggle('is-active', on);

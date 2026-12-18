@@ -520,6 +520,7 @@ const HOME_TABS = ['my', 'batches', 'mentors', 'today', 'calendar', 'report', 's
 let activeHomeTab = 'my';   // every sign-in lands on the Dashboard
 
 function switchHomeTab(tab) {
+  if (tab === 'mentors') tab = 'mentordir';   // Mentor Occupancy was merged into Mentor Directory (18 Dec 2026)
   if (!HOME_TABS.includes(tab)) tab = 'my';
   activeHomeTab = tab;
   HOME_TABS.forEach(t => {
