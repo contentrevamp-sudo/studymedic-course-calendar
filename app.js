@@ -1014,6 +1014,7 @@ function renderMentorChips(mentorsList) {
 function toggleMentorSelect(id) {
   if (selectedMentorIds.includes(id)) selectedMentorIds = selectedMentorIds.filter(x => x !== id);
   else selectedMentorIds.push(id);
+  if (typeof sesStatusSync === 'function') setTimeout(() => sesStatusSync(false), 0);
   refreshWorkspaceMentors();
 }
 
@@ -1068,7 +1069,8 @@ function startEditSession(id) {
   document.getElementById('ses-status').value = statusLabel(s.confirmation_status);
   document.getElementById('ses-remarks').value = s.remarks || '';
   sesOrig = { start: sessionUtcRange(s.session_date, s.start_time, s.end_time, s.timezone || 'IST')[0], status: statusLabel(s.confirmation_status), date: s.session_date, time: String(s.start_time).slice(0, 5), end: String(s.end_time).slice(0, 5), tz: s.timezone || 'IST',
-    needs: typeof chNeedsApproval === 'function' && chNeedsApproval(s), open: typeof chOpenFor === 'function' ? chOpenFor(s.id) : null };
+    needs: typeof chNeedsApproval === 'function' && chNeedsApproval(s), open: typeof chOpenFor === 'function' ? chOpenFor(s.id) : null,
+    mentors: s.is_tbc ? [] : [...(s.mentor_ids || [])], tbc: !!s.is_tbc };
   document.getElementById('ses-cancel-reason').value = s.cancel_reason || '';
   sesStatusSync();
   const of = document.getElementById('ses-onlyfor'); if (of) of.value = s.only_for_batch || '';
@@ -1186,10 +1188,12 @@ document.getElementById('add-session-form').addEventListener('submit', async (e)
     const reason = document.getElementById('ses-cancel-reason').value.trim();
     if (!reason) { document.getElementById('clash-alert-msg').textContent = 'Please give a reason for the change.'; clashBox.classList.remove('hidden'); return; }
     const rest = { ...fields };
-    ['session_date', 'session_month', 'start_time', 'end_time', 'timezone', 'confirmation_status'].forEach(k => delete rest[k]);
+    ['session_date', 'session_month', 'start_time', 'end_time', 'timezone', 'confirmation_status', 'mentor_ids', 'is_tbc'].forEach(k => delete rest[k]);
     const { error: e1 } = await db.from('live_sessions').update(rest).eq('id', editingSessionId).select('id');
     if (e1) { document.getElementById('clash-alert-msg').textContent = sessionWriteError(e1); clashBox.classList.remove('hidden'); return; }
-    const res = await chSubmitRequest(editingSessionId, { cancel, reason, date: session_date, start: start_time, end: end_time, tz: timezone });
+    const res = await chSubmitRequest(editingSessionId, { cancel, reason,
+      ...(sesSlotChanged() ? { date: session_date, start: start_time, end: end_time, tz: timezone } : {}),
+      ...(sesMentorChanged() ? { mentors: is_tbc ? [] : [...selectedMentorIds], mentorTbc: is_tbc } : {}) });
     if (res.error) { document.getElementById('clash-alert-msg').textContent = res.error; clashBox.classList.remove('hidden'); return; }
     const sid = editingSessionId;
     cancelEditSession();
@@ -1303,7 +1307,7 @@ function renderSessionRows(sessions) {
         <td class="py-3 px-4 font-medium whitespace-nowrap">${esc(s._no ?? s.session_no)}${shared && s._forUs ? ` <span class="club-tag is-only" title="In ${esc(s._main.batch_code || '')}'s timetable, only for this batch">Only for this batch</span>`
           : shared ? ` <span class="club-tag" title="From main batch ${esc(s._main.batch_code || '')} (${esc(s.session_no)} there)">Shared</span>` : ''}${s._onlyFor ? ` <span class="club-tag is-only" title="Not on this batch's calendar, numbering or progress">Only for ${esc(s._onlyFor.batch_code || '')}</span>` : ''}
           ${alsoFor[s.id] ? `<div class="club-also">= ${alsoFor[s.id].map(esc).join(' · ')}</div>` : ''}
-          ${(() => { const r = typeof chOpenFor === 'function' && chOpenFor(s.id); return r ? `<button type="button" onclick="showView('view-home'); switchHomeTab('approvals')" class="ch-under" title="${esc((r.kind === 'Cancel' ? 'Cancellation' : 'Reschedule to ' + fmtDMY(r.new_date) + ' ' + String(r.new_start).slice(0, 5) + '–' + String(r.new_end).slice(0, 5) + ' ' + r.new_tz) + ' · waiting for the ' + r.stage + ' · Reason: ' + r.reason)}">⏳ Under approval<br><span class="font-normal">${r.kind === 'Cancel' ? 'Cancel' : '→ ' + esc(fmtDMY(r.new_date))} · ${esc(r.stage)}</span></button>` : ''; })()}</td>
+          ${(() => { const r = typeof chOpenFor === 'function' && chOpenFor(s.id); return r ? `<button type="button" onclick="showView('view-home'); switchHomeTab('approvals')" class="ch-under" title="${esc(chWhatText(r) + ' · waiting for the ' + r.stage + ' · Reason: ' + r.reason)}">⏳ Under approval<br><span class="font-normal">${r.kind === 'Cancel' ? 'Cancel' : r.kind === 'Mentor' ? 'Mentor change' : '→ ' + esc(fmtDMY(r.new_date))} · ${esc(r.stage)}</span></button>` : ''; })()}</td>
         <td class="py-3 px-4">${esc(s.session_name)}</td>
         <td class="py-3 px-4 font-medium text-blue-950">${esc(mNames)}</td>
         <td class="py-3 px-4">
@@ -1429,8 +1433,14 @@ function sesSlotChanged() {
   const v = id => document.getElementById(id).value;
   return v('ses-date') !== sesOrig.date || v('ses-start') !== sesOrig.time || v('ses-end') !== sesOrig.end || (v('ses-tz') || 'IST') !== sesOrig.tz;
 }
+function sesMentorChanged() {
+  if (!sesOrig) return false;
+  const tbc = document.getElementById('ses-tbc').checked;
+  const now = tbc ? [] : [...selectedMentorIds].sort(), was = [...sesOrig.mentors].sort();
+  return tbc !== sesOrig.tbc || now.join(',') !== was.join(',');
+}
 function sesNeedsRequest() {
-  return !!(sesOrig && sesOrig.needs && (sesSlotChanged() || (document.getElementById('ses-status').value === 'Cancelled' && sesOrig.status !== 'Cancelled')));
+  return !!(sesOrig && sesOrig.needs && (sesSlotChanged() || sesMentorChanged() || (document.getElementById('ses-status').value === 'Cancelled' && sesOrig.status !== 'Cancelled')));
 }
 function sesStatusProblem() {
   const st = document.getElementById('ses-status').value, dir = sesMoveDir();
@@ -1475,6 +1485,6 @@ function sesStatusSync(fromSlot) {
 document.addEventListener('change', e => {
   const id = e.target && e.target.id;
   if (id === 'ses-date' || id === 'ses-start' || id === 'ses-tz') sesStatusSync(true);
-  else if (id === 'ses-end') sesStatusSync(false);
+  else if (id === 'ses-end' || id === 'ses-tbc') sesStatusSync(false);
   else if (id === 'ses-status') sesStatusSync(false);
 });

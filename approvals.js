@@ -27,6 +27,15 @@ function chNeedsApproval(s) {
   return !!s && (['Confirmed', 'Postponed', 'Preponed'].includes(s.confirmation_status) || (s.sched_status || 'Not sent') !== 'Not sent');
 }
 function chCanRequest() { return CH_REQUESTERS.includes(chRole()); }
+const chMentorNames = (ids, tbc) => tbc || !(ids || []).length ? 'TBC' : ids.map(id => ((allMentorsCache || []).find(m => m.id === id) || {}).name || 'Doctor').join(', ');
+// One line for what a request changes (cards, bell, tooltips).
+function chWhatText(r) {
+  if (r.kind === 'Cancel') return 'Cancellation';
+  const parts = [];
+  if (r.new_date) parts.push(`Reschedule to ${chSlot(r.new_date, r.new_start, r.new_end, r.new_tz)}`);
+  if (r.new_tbc !== null && r.new_tbc !== undefined) parts.push(`Mentor ${chMentorNames(r.old_mentors, r.old_tbc)} → ${chMentorNames(r.new_mentors, r.new_tbc)}`);
+  return parts.join(' · ') || 'Change';
+}
 function chOpenFor(sessionId) { return chCache.find(r => r.session_id === sessionId && CH_OPEN.includes(r.stage)); }
 
 async function chLoad(force) {
@@ -93,10 +102,13 @@ function chStageChip(r) {
 function chCard(r) {
   const b = chBatch(r.batch_id) || {}, s = chSession(r.session_id) || {};
   const act = chMyAction(r);
+  const mentorLine = r.new_tbc !== null && r.new_tbc !== undefined
+    ? `<div class="mt-0.5">👤 Mentor: <span class="line-through text-slate-400">${esc(chMentorNames(r.old_mentors, r.old_tbc))}</span> → <b>${esc(chMentorNames(r.new_mentors, r.new_tbc))}</b></div>` : '';
   const what = r.kind === 'Cancel'
     ? `<span class="font-semibold text-red-700">Cancel</span> ${esc(chSlot(r.old_date, r.old_start, r.old_end, r.old_tz))}`
-    : `<span class="line-through text-slate-400">${esc(chSlot(r.old_date, r.old_start, r.old_end, r.old_tz))}</span> → <b>${esc(chSlot(r.new_date, r.new_start, r.new_end, r.new_tz))}</b>
-       <span class="ch-chip ${r.new_status === 'Preponed' ? 'ch-chip-pre' : 'ch-chip-post'}">${esc(r.new_status)}</span>`;
+    : (r.new_date ? `<span class="line-through text-slate-400">${esc(chSlot(r.old_date, r.old_start, r.old_end, r.old_tz))}</span> → <b>${esc(chSlot(r.new_date, r.new_start, r.new_end, r.new_tz))}</b>
+       ${r.new_status !== r.old_status ? `<span class="ch-chip ${r.new_status === 'Preponed' ? 'ch-chip-pre' : 'ch-chip-post'}">${esc(r.new_status)}</span>` : ''}`
+       : `<span class="text-slate-600">${esc(chSlot(r.old_date, r.old_start, r.old_end, r.old_tz))}</span>`) + mentorLine;
   return `<div class="ch-card ${act ? 'ch-card-act' : ''}" id="ch-${esc(r.id)}">
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div class="min-w-0">
@@ -212,16 +224,18 @@ async function chAck(id) {
 // Ask for a change (used by the session form, the table and the "Request change" window).
 async function chSubmitRequest(sessionId, fields) {
   const { data, error } = await db.rpc('request_session_change', {
-    p_session: sessionId, p_new_date: fields.cancel ? null : fields.date, p_new_start: fields.cancel ? null : fields.start,
-    p_new_end: fields.cancel ? null : fields.end, p_new_tz: fields.cancel ? null : fields.tz, p_cancel: !!fields.cancel, p_reason: fields.reason });
+    p_session: sessionId, p_new_date: fields.cancel ? null : fields.date || null, p_new_start: fields.cancel ? null : fields.start || null,
+    p_new_end: fields.cancel ? null : fields.end || null, p_new_tz: fields.cancel ? null : fields.tz || null, p_cancel: !!fields.cancel, p_reason: fields.reason,
+    p_new_mentors: fields.cancel || !fields.mentors ? null : fields.mentors, p_mentor_tbc: fields.cancel || !fields.mentors ? null : !!fields.mentorTbc });
   if (error) return { error: error.message };
-  const msg = data.stage === 'Approved' ? `${fields.cancel ? 'Cancellation' : 'Reschedule'} applied (you approve as ${roleLabel(chRole())}). Sent to the Document Controller.`
-    : `${fields.cancel ? 'Cancellation' : 'Reschedule'} sent for approval: ${data.stage === 'Team Lead' ? 'Team Lead → Manager' : 'Manager'}. The session stays as it is until approved.`;
+  const label = fields.cancel ? 'Cancellation' : data.kind === 'Mentor' ? 'Mentor change' : fields.mentors ? 'Reschedule and mentor change' : 'Reschedule';
+  const msg = data.stage === 'Approved' ? `${label} applied (you approve as ${roleLabel(chRole())}). Sent to the Document Controller.`
+    : `${label} sent for approval: ${data.stage === 'Team Lead' ? 'Team Lead → Manager' : 'Manager'}. The session stays as it is until approved.`;
   return { data, msg };
 }
 
 // ---------- "Request change" window (from the session table) ----------
-function chOpenRequest(sessionId, cancel) {
+function chOpenRequest(sessionId, cancel, kind) {
   const s = chSession(sessionId); if (!s) return;
   if (!chCanRequest()) { alert('Only the course coordinator, team lead or a manager can reschedule or cancel sessions.'); return; }
   const open = chOpenFor(sessionId);
@@ -230,16 +244,32 @@ function chOpenRequest(sessionId, cancel) {
   if (!m) { m = document.createElement('div'); m.id = 'ch-modal'; m.className = 'fixed inset-0 z-50 flex items-center justify-center p-4'; m.style.background = 'rgba(15, 23, 42, .45)'; document.body.appendChild(m); }
   const inp = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm';
   const route = chRole() === 'Coordinator' ? 'Team Lead → Manager' : chRole() === 'TeamLead' ? 'Manager' : '';
+  const k = cancel ? 'cancel' : kind || 'move';
+  // Mentors mapped to this batch's course / stream (plus the session's own mentors), for "Change mentor".
+  const b = chBatch(s.batch_id) || {};
+  const tag = `${b.course_name} :: ${b.stream_name}`;
+  const cur = s.is_tbc ? [] : (s.mentor_ids || []);
+  const pool = (allMentorsCache || []).filter(m => (m.is_active && Array.isArray(m.courses) && m.courses.includes(tag)) || cur.includes(m.id))
+    .sort((a, c) => String(a.name).localeCompare(String(c.name)));
   m.innerHTML = `<div class="bg-white rounded-2xl shadow-xl w-full p-5 space-y-3" style="max-width: 32rem" role="dialog" aria-modal="true" aria-labelledby="ch-m-title">
     <div class="flex items-start justify-between gap-3"><div>
       <h3 id="ch-m-title" class="font-bold text-blue-950">Request change · ${esc(s.session_no || '')}</h3>
       <p class="text-xs text-slate-500">${esc(s.session_name || '')} · now ${esc(chSlot(s.session_date, s.start_time, s.end_time, s.timezone))}</p></div>
       <button type="button" onclick="chCloseRequest()" class="text-slate-400 hover:text-slate-700 text-xl leading-none" aria-label="Close">×</button></div>
     <div class="flex gap-2 text-sm">
-      <label class="ch-kind"><input type="radio" name="ch-kind" value="move" ${cancel ? '' : 'checked'} onchange="chKindSync()"> Reschedule</label>
-      <label class="ch-kind"><input type="radio" name="ch-kind" value="cancel" ${cancel ? 'checked' : ''} onchange="chKindSync()"> Cancel session</label>
+      <label class="ch-kind"><input type="radio" name="ch-kind" value="move" ${k === 'move' ? 'checked' : ''} onchange="chKindSync()"> Reschedule</label>
+      <label class="ch-kind"><input type="radio" name="ch-kind" value="mentor" ${k === 'mentor' ? 'checked' : ''} onchange="chKindSync()"> Change mentor</label>
+      <label class="ch-kind"><input type="radio" name="ch-kind" value="cancel" ${k === 'cancel' ? 'checked' : ''} onchange="chKindSync()"> Cancel session</label>
     </div>
-    <div id="ch-m-move" class="grid grid-cols-2 gap-2 ${cancel ? 'hidden' : ''}">
+    <div id="ch-m-mentor" class="${k === 'mentor' ? '' : 'hidden'}">
+      <p class="text-xs font-semibold text-slate-700 mb-1">New mentor <span class="font-normal text-slate-500">(now: ${esc(chMentorNames(cur, s.is_tbc))})</span></p>
+      <div class="max-h-44 overflow-y-auto border border-slate-200 rounded-lg p-2 grid grid-cols-1 sm:grid-cols-2 gap-1">
+        ${pool.length ? pool.map(m => `<label class="flex items-center gap-2 text-sm"><input type="checkbox" class="ch-m-mentor h-4 w-4" value="${esc(m.id)}" ${cur.includes(m.id) ? 'checked' : ''} onchange="chKindSync()"> ${esc(m.name)}</label>`).join('')
+          : '<p class="text-xs text-slate-500">No mentors are mapped to this stream.</p>'}
+      </div>
+      <label class="flex items-center gap-2 text-sm mt-2"><input type="checkbox" id="ch-m-tbc" class="h-4 w-4" ${s.is_tbc ? 'checked' : ''} onchange="chKindSync()"> Mentor TBC (no mentor yet)</label>
+    </div>
+    <div id="ch-m-move" class="grid grid-cols-2 gap-2 ${k === 'move' ? '' : 'hidden'}">
       <label class="text-xs font-semibold text-slate-700 col-span-2">New date<input type="date" id="ch-m-date" value="${esc(s.session_date)}" class="${inp}" onchange="chKindSync()"></label>
       <label class="text-xs font-semibold text-slate-700">Start<input type="time" id="ch-m-start" value="${esc(String(s.start_time).slice(0, 5))}" class="${inp}" onchange="chKindSync()"></label>
       <label class="text-xs font-semibold text-slate-700">End<input type="time" id="ch-m-end" value="${esc(String(s.end_time).slice(0, 5))}" class="${inp}" onchange="chKindSync()"></label>
@@ -259,8 +289,11 @@ function chOpenRequest(sessionId, cancel) {
 }
 function chCloseRequest() { const m = document.getElementById('ch-modal'); if (m) m.classList.add('hidden'); }
 function chKindSync() {
-  const cancel = (document.querySelector('input[name="ch-kind"]:checked') || {}).value === 'cancel';
-  document.getElementById('ch-m-move').classList.toggle('hidden', cancel);
+  const kind = (document.querySelector('input[name="ch-kind"]:checked') || {}).value;
+  const cancel = kind === 'cancel';
+  document.getElementById('ch-m-move').classList.toggle('hidden', kind !== 'move');
+  document.getElementById('ch-m-mentor').classList.toggle('hidden', kind !== 'mentor');
+  if (kind !== 'move') return;
   const s = chSession((document.getElementById('ch-m-send').getAttribute('onclick').match(/'([^']+)'/) || [])[1]);
   const p = document.getElementById('ch-m-dir');
   if (!s || !p || cancel) return;
@@ -270,14 +303,20 @@ function chKindSync() {
   p.textContent = n > o ? 'Later than now → it will be marked Postponed.' : n < o ? 'Earlier than now → it will be marked Preponed.' : 'Same start time (only the end time changes).';
 }
 async function chSendRequest(sessionId) {
-  const cancel = (document.querySelector('input[name="ch-kind"]:checked') || {}).value === 'cancel';
+  const kind = (document.querySelector('input[name="ch-kind"]:checked') || {}).value;
+  const cancel = kind === 'cancel';
   const err = document.getElementById('ch-m-err'), btn = document.getElementById('ch-m-send');
-  const f = { cancel, reason: document.getElementById('ch-m-reason').value.trim(),
-    date: document.getElementById('ch-m-date').value, start: document.getElementById('ch-m-start').value,
-    end: document.getElementById('ch-m-end').value, tz: document.getElementById('ch-m-tz').value };
+  const f = { cancel, reason: document.getElementById('ch-m-reason').value.trim() };
+  if (kind === 'move') Object.assign(f, { date: document.getElementById('ch-m-date').value, start: document.getElementById('ch-m-start').value,
+    end: document.getElementById('ch-m-end').value, tz: document.getElementById('ch-m-tz').value });
+  if (kind === 'mentor') {
+    f.mentorTbc = document.getElementById('ch-m-tbc').checked;
+    f.mentors = f.mentorTbc ? [] : [...document.querySelectorAll('.ch-m-mentor:checked')].map(x => x.value);
+    if (!f.mentorTbc && !f.mentors.length) { err.textContent = 'Choose the new mentor, or tick Mentor TBC.'; err.classList.remove('hidden'); return; }
+  }
   const show = t => { err.textContent = t; err.classList.remove('hidden'); };
   if (!f.reason) return show('Please give a reason for the change.');
-  if (!cancel && typeof chClashCheck === 'function') {
+  if (!cancel && typeof chClashCheck === 'function' && (kind === 'move' || (f.mentors && f.mentors.length))) {
     const clash = await chClashCheck(sessionId, f);
     if (clash) return show(clash);
   }
@@ -291,10 +330,13 @@ async function chSendRequest(sessionId) {
 
 // Mentor clash check for a requested new slot (same rule as the session form).
 async function chClashCheck(sessionId, f) {
-  const s = chSession(sessionId); if (!s || s.is_tbc || !(s.mentor_ids || []).length) return '';
-  const [ns, ne] = sessionUtcRange(f.date, f.start, f.end, f.tz);
+  const s = chSession(sessionId); if (!s) return '';
+  const mentors = f.mentors ? f.mentors : (s.is_tbc ? [] : (s.mentor_ids || []));
+  if (!mentors.length) return '';
+  const d = f.date || s.session_date, st = f.start || String(s.start_time).slice(0, 5), en = f.end || String(s.end_time).slice(0, 5), tz = f.tz || s.timezone || 'IST';
+  const [ns, ne] = sessionUtcRange(d, st, en, tz);
   const { data } = await db.from('live_sessions').select('id, session_no, session_name, session_date, start_time, end_time, timezone, mentor_ids, batch_id')
-    .overlaps('mentor_ids', s.mentor_ids).gte('session_date', addDays(f.date, -1)).lte('session_date', addDays(f.date, 1)).neq('confirmation_status', 'Cancelled');
+    .overlaps('mentor_ids', mentors).gte('session_date', addDays(d, -1)).lte('session_date', addDays(d, 1)).neq('confirmation_status', 'Cancelled');
   const hit = (data || []).find(x => x.id !== s.id && (() => { const [a, b] = sessionUtcRange(x.session_date, x.start_time, x.end_time, x.timezone || 'IST'); return a < ne && ns < b; })());
   if (!hit) return '';
   const b = chBatch(hit.batch_id) || {};
@@ -331,11 +373,11 @@ function chWire() {
       await chLoad();
       const me = chMe(), week = Date.now() - 7 * 864e5;
       const label = r => { const b = chBatch(r.batch_id) || {}, s = chSession(r.session_id) || {}; return `${b.batch_code || 'Batch'} ${s.session_no || ''}`.trim(); };
-      const what = r => r.kind === 'Cancel' ? 'cancellation' : `reschedule to ${chSlot(r.new_date, r.new_start, r.new_end, r.new_tz)}`;
+      const what = r => chWhatText(r).replace(/^./, c => c.toLowerCase());
       chCache.forEach(r => {
         const act = chMyAction(r);
         const go = () => { showView('view-home'); switchHomeTab('approvals'); };
-        if (act === 'approve') items.push({ key: `chg:${r.id}:${r.stage}`, sev: 'high', ico: '🛂', title: `Approve ${r.kind === 'Cancel' ? 'cancellation' : 'reschedule'}: ${label(r)}`,
+        if (act === 'approve') items.push({ key: `chg:${r.id}:${r.stage}`, sev: 'high', ico: '🛂', title: `Approve ${r.kind === 'Cancel' ? 'cancellation' : r.kind === 'Mentor' ? 'mentor change' : 'reschedule'}: ${label(r)}`,
           text: `${chName(r.requested_by)} asks for ${what(r)}. Reason: ${r.reason}`, when: 'Waiting for you', sort: '0', open: go });
         else if (act === 'ack') items.push({ key: `chg:${r.id}:dc`, sev: 'high', ico: '📒', title: `Update tracker: ${label(r)}`,
           text: `Approved ${what(r)} — update your session tracker, then mark it done.`, when: 'Approved', sort: '0', open: go });
@@ -369,14 +411,14 @@ function chAttnHtml(who, ids, all) {
   const others = chCache.filter(r => CH_OPEN.includes(r.stage) && !mineIds.has(r.id) && (all || ids.has(r.batch_id) || r.requested_by === who));
   const go = `onclick="switchHomeTab('approvals')"`;
   const line = (r, verb) => { const b = chBatch(r.batch_id) || {}, s = chSession(r.session_id) || {};
-    const what = r.kind === 'Cancel' ? 'Cancel' : `→ ${fmtDMY(r.new_date)} ${String(r.new_start || '').slice(0, 5)}`;
+    const what = r.kind === 'Cancel' ? 'Cancel' : r.kind === 'Mentor' ? `Mentor → ${chMentorNames(r.new_mentors, r.new_tbc)}` : `→ ${fmtDMY(r.new_date)} ${String(r.new_start || '').slice(0, 5)}`;
     return `<li><button type="button" ${go} class="text-left text-sm text-blue-800 hover:underline">${esc(verb(r))} · ${esc(b.batch_code || '')} · ${esc(s.session_no || '')} ${esc(what)}</button></li>`; };
   const block = (title, list, hint, verb, tone) => list.length ? `
     <div class="mb-3 last:mb-0 ${tone}"><p class="text-sm font-bold text-slate-800">${title} <span class="text-violet-700">(${list.length})</span> <span class="text-xs font-normal text-slate-500">— ${hint}</span></p>
       <ul class="mt-1 space-y-1">${list.slice(0, 6).map(r => line(r, verb)).join('')}
       ${list.length > 6 ? `<li><button type="button" ${go} class="text-xs text-slate-500 hover:underline">…and ${list.length - 6} more on Change Approvals</button></li>` : ''}</ul></div>` : '';
   return block('🛂 Approvals waiting for you', mine, 'Approve or reject on Change Approvals',
-      r => chMyAction(r) === 'ack' ? 'Update tracker' : `Approve ${r.kind === 'Cancel' ? 'cancellation' : 'reschedule'}`, 'ch-attn-mine')
+      r => chMyAction(r) === 'ack' ? 'Update tracker' : `Approve ${r.kind === 'Cancel' ? 'cancellation' : r.kind === 'Mentor' ? 'mentor change' : 'reschedule'}`, 'ch-attn-mine')
     + block('⏳ Changes under approval', others, meView ? 'In your batches or asked by you' : 'In these batches',
       r => `With ${r.stage}`, '');
 }
