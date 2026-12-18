@@ -170,7 +170,8 @@ function subOverview() {
         <td class="text-xs"><div><span class="text-slate-400">Last:</span> ${esc(subMonth(s.last_invoice) || 'None')}</div><div class="mt-0.5"><span class="text-slate-400">Next:</span> ${s.next_renewal ? `<span class="${s.status === 'Active' && s.next_renewal < localDateStr() ? 'text-red-600 font-semibold' : ''}">${esc(fmtDMY(s.next_renewal))}</span>` : 'None'}</div></td>
         <td class="text-right whitespace-nowrap">${ed ? `<button type="button" onclick="subOpenEdit('${esc(s.id)}')" class="sub-act">Edit</button>
           <button type="button" onclick="subOpenInvoice('${esc(s.id)}')" class="sub-act sub-act-blue">+ Inv</button>
-          ${s.status === 'Active' ? `<button type="button" onclick="subOpenCut('${esc(s.id)}')" class="sub-act sub-act-red">Cut</button>` : `<button type="button" onclick="subRestore('${esc(s.id)}')" class="sub-act sub-act-green">Restore</button>`}` : '<span class="text-[11px] text-slate-400">View only</span>'}</td>
+          ${s.status === 'Active' ? `<button type="button" onclick="subOpenCut('${esc(s.id)}')" class="sub-act sub-act-red">Cut</button>` : `<button type="button" onclick="subRestore('${esc(s.id)}')" class="sub-act sub-act-green">Restore</button>`}` : (subCan('delete') ? '' : '<span class="text-[11px] text-slate-400">View only</span>')}
+          ${subCan('delete') ? `<button type="button" onclick="subOpenDelete('${esc(s.id)}')" class="sub-act sub-act-red" title="Delete this subscription" aria-label="Delete ${esc(s.name)}">🗑</button>` : ''}</td>
       </tr>`).join('') : '<tr><td colspan="8" class="p-8 text-center text-slate-500">No subscriptions match these filters.</td></tr>'}</tbody>
     </table></div></div>`;
 }
@@ -311,7 +312,8 @@ function subCutHistory() {
         <td><span class="sub-chip sub-st-failed">${esc(subMonth(s.discontinued_month) || 'Unknown')}</span></td>
         <td class="text-xs font-medium">${esc(s.card_last4 || 'Not recorded')}</td>
         <td class="text-right font-semibold">${parts.length ? parts.join(' + ') : '₹0.00'}</td>
-        <td class="text-right">${subCan('edit') ? `<button type="button" onclick="subRestore('${esc(s.id)}')" class="sub-act sub-act-green">Reactivate</button>` : ''}</td></tr>`; }).join('')
+        <td class="text-right whitespace-nowrap">${subCan('edit') ? `<button type="button" onclick="subRestore('${esc(s.id)}')" class="sub-act sub-act-green">Reactivate</button>` : ''}
+          ${subCan('delete') ? `<button type="button" onclick="subOpenDelete('${esc(s.id)}')" class="sub-act sub-act-red" title="Delete this subscription" aria-label="Delete ${esc(s.name)}">🗑</button>` : ''}</td></tr>`; }).join('')
         : '<tr><td colspan="7" class="p-8 text-center text-slate-500">No discontinued subscriptions.</td></tr>'}</tbody>
     </table></div></div>`;
 }
@@ -439,4 +441,29 @@ async function subRestore(id) {
   const { error } = await db.from('ai_subscriptions').update({ status: 'Active' }).eq('id', id).select('id');
   if (error) return alert(error.message);
   subToast(`${s.name} reactivated.`); renderSubsPage(true);
+}
+
+// Delete a subscription (Super Admin by default: "Subscriptions & Renewals → Delete").
+// Its invoices and saved password go with it; the Activity Log keeps a record.
+function subOpenDelete(id) {
+  const s = subById(id); if (!s || !subCan('delete')) return;
+  const inv = subInvOf(id), t = subSpend(inv);
+  const spend = [t.usd ? subUSD(t.usd) : '', t.inr ? subINR(t.inr) : ''].filter(Boolean).join(' + ');
+  subModal('Delete subscription', `<p class="text-sm text-slate-700">Delete <b>${esc(s.name)}</b> (${esc(s.platform)}, ${esc(s.status)}) permanently?</p>
+    <ul class="list-disc pl-5 text-sm text-slate-600 space-y-1">
+      <li>${inv.length ? `Its <b>${inv.length} invoice${inv.length === 1 ? '' : 's'}</b> (${spend || '₹0.00'}) will be deleted too, and drop out of the spend totals.` : 'It has no invoices.'}</li>
+      ${subState.hasPw.has(id) ? '<li>Its saved password will be deleted.</li>' : ''}
+      <li>This can't be undone. To keep its history, use <b>Cut</b> (discontinue) instead.</li></ul>
+    <div><label class="${subLbl}" for="df-confirm">Type <b>DELETE</b> to confirm</label><input id="df-confirm" autocomplete="off" class="${subInp}"></div>`,
+    `subSaveDelete('${esc(id)}')`, 'Delete permanently', true);
+}
+async function subSaveDelete(id) {
+  if (document.getElementById('df-confirm').value.trim().toUpperCase() !== 'DELETE') return subErr('Type DELETE to confirm.');
+  document.getElementById('sub-m-save').disabled = true;
+  const s = subById(id);
+  const { data, error } = await db.from('ai_subscriptions').delete().eq('id', id).select('id');
+  if (error) return subErr(error.message);
+  if (Array.isArray(data) && !data.length) return subErr('Not deleted: you do not have permission to delete subscriptions.');
+  subState.shown.delete(id);
+  subCloseModal(); subToast(`${s ? s.name : 'Subscription'} deleted.`); renderSubsPage(true);
 }
