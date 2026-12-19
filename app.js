@@ -25,6 +25,9 @@ function isTbcStatus(st) { return !st || TBC_STATUSES.includes(st); }
 // Postponed / Preponed: moved to a new date (it still takes place there); the mentor re-confirms → Confirmed.
 const MOVED_STATUSES = ['Postponed', 'Preponed'];
 function isConfirmedStatus(st) { return st === 'Confirmed'; }
+// Confirmed / Postponed / Preponed sessions must have a mentor (the database enforces this too).
+const NEEDS_MENTOR_STATUSES = ['Confirmed', 'Postponed', 'Preponed'];
+const NEEDS_MENTOR_MSG = st => `${st} sessions need a mentor. Assign a mentor first, or keep the status as TBC.`;
 // Still waiting for the mentor: TBC, or moved and not re-confirmed yet.
 function isAwaitingStatus(st) { return isTbcStatus(st) || MOVED_STATUSES.includes(st); }
 function statusLabel(st) { return isTbcStatus(st) ? 'TBC' : st === 'Not done' ? 'Cancelled' : st; }
@@ -1315,7 +1318,7 @@ function renderSessionRows(sessions) {
           <select onchange="updateSessionStatus('${esc(s.id)}', this.value)" ${canEditActiveBatch() && !shared ? '' : `disabled title="${shared ? 'Change this in the main batch' : 'View only'}"`} class="text-xs font-semibold px-2.5 py-1 rounded-full border ${
             s.confirmation_status === 'Confirmed' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'
           }">
-            ${STATUSES.map(st => `<option value="${esc(st)}" ${statusLabel(s.confirmation_status) === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
+            ${STATUSES.map(st => { const noM = st !== statusLabel(s.confirmation_status) && NEEDS_MENTOR_STATUSES.includes(st) && !hasMentor(s); return `<option value="${esc(st)}" ${statusLabel(s.confirmation_status) === st ? 'selected' : ''} ${noM && st === 'Confirmed' ? 'disabled' : ''}>${esc(st)}${noM && st === 'Confirmed' ? ' (needs a mentor)' : ''}</option>`; }).join('')}
           </select>
         </td>
         <td class="py-3 px-4 text-center">${completedCell(s, shared)}</td>
@@ -1377,6 +1380,11 @@ async function toggleSessionCompleted(sessionId, done, el) {
 
 async function updateSessionStatus(sessionId, newStatus) {
   const s = batchSessionsCache.find(x => x.id === sessionId);
+  if (s && NEEDS_MENTOR_STATUSES.includes(newStatus) && !hasMentor(s) && statusLabel(s.confirmation_status) !== newStatus) {
+    alert(NEEDS_MENTOR_MSG(newStatus));
+    renderSessionRows(effectiveBatchSessions(activeBatch, [...batchSessionsCache, ...wsMainSessions], { keepOnlyFor: true }));
+    return;
+  }
   // Confirmed / schedule-sent sessions: moving or cancelling goes through the approval line.
   if (s && typeof chNeedsApproval === 'function' && chNeedsApproval(s) && (MOVED_STATUSES.includes(newStatus) || newStatus === 'Cancelled') && statusLabel(s.confirmation_status) !== newStatus) {
     renderSessionRows(effectiveBatchSessions(activeBatch, [...batchSessionsCache, ...wsMainSessions], { keepOnlyFor: true }));
@@ -1449,6 +1457,9 @@ function sesStatusProblem() {
   if (changing && st === 'Postponed' && dir !== 1) return sesOrig ? 'Postponed needs a new, later date or start time. Change the date or time to the new slot first.' : 'A new session can\'t be Postponed. Add it as TBC or Confirmed.';
   if (changing && st === 'Preponed' && dir !== -1) return sesOrig ? 'Preponed needs a new, earlier date or start time. Change the date or time to the new slot first.' : 'A new session can\'t be Preponed. Add it as TBC or Confirmed.';
   if (st === 'Cancelled' && !document.getElementById('ses-cancel-reason').value.trim()) return 'Please give a reason for cancelling this session.';
+  if (NEEDS_MENTOR_STATUSES.includes(st) && (document.getElementById('ses-tbc').checked || !selectedMentorIds.length))
+    return sesOrig && NEEDS_MENTOR_STATUSES.includes(sesOrig.status) && st === sesOrig.status
+      ? `This session is ${st}, so it needs a mentor. Choose a mentor, or set the status to TBC first.` : NEEDS_MENTOR_MSG(st);
   return '';
 }
 function sesStatusSync(fromSlot) {

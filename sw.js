@@ -2,7 +2,7 @@
 // Network first: the app always loads the newest version when online.
 // The saved copy of the page and scripts is used only when the phone is offline.
 // Database calls (Supabase) are never cached.
-const CACHE = 'sm-calendar-v58';
+const CACHE = 'sm-calendar-v59';
 const SHELL = ['/', '/rbac.js', '/app.js', '/modules.js', '/mentors-admin.js', '/batches-admin.js', '/catalog-admin.js', '/reports.js', '/coursecal.js', '/search.js', '/my.js', '/kpi.js', '/prefs.js', '/sent.js', '/approvals.js', '/router.js', '/users-admin.js', '/mentordir.js', '/tasks.js', '/todo.js', '/teamdir.js', '/sidebar.js', '/dateinput.js', '/notifications.js', '/theme-toggle.js', '/theme.css', '/mobile.js', '/planned.js', '/subs.js', '/mobile.css', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/logo-header.png', '/icons/logo-full.png', '/icons/favicon-32.png'];
 
 self.addEventListener('install', e => {

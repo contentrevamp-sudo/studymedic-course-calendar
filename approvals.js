@@ -267,7 +267,7 @@ function chOpenRequest(sessionId, cancel, kind) {
         ${pool.length ? pool.map(m => `<label class="flex items-center gap-2 text-sm"><input type="checkbox" class="ch-m-mentor h-4 w-4" value="${esc(m.id)}" ${cur.includes(m.id) ? 'checked' : ''} onchange="chKindSync()"> ${esc(m.name)}</label>`).join('')
           : '<p class="text-xs text-slate-500">No mentors are mapped to this stream.</p>'}
       </div>
-      <label class="flex items-center gap-2 text-sm mt-2"><input type="checkbox" id="ch-m-tbc" class="h-4 w-4" ${s.is_tbc ? 'checked' : ''} onchange="chKindSync()"> Mentor TBC (no mentor yet)</label>
+      <label class="flex items-center gap-2 text-sm mt-2"><input type="checkbox" id="ch-m-tbc" class="h-4 w-4" ${s.is_tbc ? 'checked' : ''} ${NEEDS_MENTOR_STATUSES.includes(statusLabel(s.confirmation_status)) ? 'disabled title="A confirmed session needs a mentor"' : ''} onchange="chKindSync()"> Mentor TBC (no mentor yet)${NEEDS_MENTOR_STATUSES.includes(statusLabel(s.confirmation_status)) ? ' <span class="text-[11px] text-slate-500">— not allowed while Confirmed</span>' : ''}</label>
     </div>
     <div id="ch-m-move" class="grid grid-cols-2 gap-2 ${k === 'move' ? '' : 'hidden'}">
       <label class="text-xs font-semibold text-slate-700 col-span-2">New date<input type="date" id="ch-m-date" value="${esc(s.session_date)}" class="${inp}" onchange="chKindSync()"></label>
@@ -313,6 +313,7 @@ async function chSendRequest(sessionId) {
     f.mentorTbc = document.getElementById('ch-m-tbc').checked;
     f.mentors = f.mentorTbc ? [] : [...document.querySelectorAll('.ch-m-mentor:checked')].map(x => x.value);
     if (!f.mentorTbc && !f.mentors.length) { err.textContent = 'Choose the new mentor, or tick Mentor TBC.'; err.classList.remove('hidden'); return; }
+    if ((f.mentorTbc || !f.mentors.length) && NEEDS_MENTOR_STATUSES.includes(statusLabel((chSession(sessionId) || {}).confirmation_status))) { err.textContent = 'A confirmed session needs a mentor, so it can\'t be changed to TBC. Choose another mentor, or set the session back to TBC first.'; err.classList.remove('hidden'); return; }
   }
   const show = t => { err.textContent = t; err.classList.remove('hidden'); };
   if (!f.reason) return show('Please give a reason for the change.');
